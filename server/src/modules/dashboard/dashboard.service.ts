@@ -203,40 +203,104 @@ const getAdminDashboard = async (): Promise<AdminDashboardData> => {
     };
 };
 
+const createEmptyTeacherDashboard = (
+    hasProfile: boolean = true,
+    isActive: boolean = true
+): TeacherDashboardData => ({
+    role: "teacher",
+    hasProfile,
+    isActive,
+    assignedClassesCount: 0,
+    assignedSectionsCount: 0,
+    assignedSubjectsCount: 0,
+    totalStudents: 0,
+    assignedClasses: [],
+    assignedSubjects: [],
+    teachingAssignments: [],
+    students: [],
+    attendanceSummary: { ...EMPTY_ATTENDANCE },
+    todayAttendanceSummary: { ...EMPTY_ATTENDANCE },
+    recentDiaryEntries: [],
+    upcomingHomework: [],
+});
+
 const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData> => {
-    const teacherObjectId = toObjectId(userId);
-    if (!teacherObjectId) {
-        return {
-            role: "teacher",
-            assignedClasses: [],
-            assignedSubjects: [],
-            todayAttendanceSummary: { ...EMPTY_ATTENDANCE },
-            recentDiaryEntries: [],
-        };
+    const userObjectId = toObjectId(userId);
+    if (!userObjectId) {
+        return createEmptyTeacherDashboard(false, false);
     }
 
-    const { startOfToday, endOfToday } = getTodayRange();
+    // Resolve teacher profile strictly from authenticated user's ID
+    const teacherProfile = await getCollection(COLLECTIONS.TEACHERS).findOne(
+        { userId: userObjectId },
+        { projection: { _id: 1, isActive: 1 } }
+    );
 
-    const [assignments, todayAttendanceSummary, diaryDocs] = await Promise.all([
-        getCollection(COLLECTIONS.TEACHER_ASSIGNMENTS)
-            .find({ teacherId: teacherObjectId })
-            .toArray(),
-        buildAttendanceSummary({
-            markedBy: teacherObjectId,
-            date: { $gte: startOfToday, $lt: endOfToday },
-        }),
-        getCollection(COLLECTIONS.DAILY_DIARIES)
-            .find({ teacherId: teacherObjectId })
-            .sort({ date: -1, createdAt: -1 })
-            .limit(5)
-            .toArray(),
-    ]);
+    if (!teacherProfile) {
+        return createEmptyTeacherDashboard(false, false);
+    }
+
+    if (teacherProfile.isActive === false) {
+        return createEmptyTeacherDashboard(true, false);
+    }
+
+    const assignments = await getCollection(COLLECTIONS.TEACHER_ASSIGNMENTS)
+        .find({ teacherId: teacherProfile._id })
+        .toArray();
+
+    if (assignments.length === 0) {
+        return createEmptyTeacherDashboard(true, true);
+    }
 
     const classIds = uniqueObjectIds(assignments.map((a) => a.classId));
     const sectionIds = uniqueObjectIds(assignments.map((a) => a.sectionId));
     const subjectIds = uniqueObjectIds(assignments.map((a) => a.subjectId));
 
-    const [classMap, sectionMap, subjectDocs, recentDiaryEntries] = await Promise.all([
+    const classSectionPairMap = new Map<
+        string,
+        { classId: ObjectId; sectionId: ObjectId }
+    >();
+    const assignmentTriples: {
+        classId: ObjectId;
+        sectionId: ObjectId;
+        subjectId: ObjectId;
+    }[] = [];
+
+    for (const assignment of assignments) {
+        if (
+            assignment.classId instanceof ObjectId &&
+            assignment.sectionId instanceof ObjectId
+        ) {
+            const pairKey = `${assignment.classId.toString()}:${assignment.sectionId.toString()}`;
+            if (!classSectionPairMap.has(pairKey)) {
+                classSectionPairMap.set(pairKey, {
+                    classId: assignment.classId,
+                    sectionId: assignment.sectionId,
+                });
+            }
+            if (assignment.subjectId instanceof ObjectId) {
+                assignmentTriples.push({
+                    classId: assignment.classId,
+                    sectionId: assignment.sectionId,
+                    subjectId: assignment.subjectId,
+                });
+            }
+        }
+    }
+
+    const classSectionFilters = Array.from(classSectionPairMap.values());
+    const { startOfToday, endOfToday } = getTodayRange();
+
+    const [
+        classMap,
+        sectionMap,
+        subjectDocs,
+        studentDocs,
+        attendanceSummary,
+        todayAttendanceSummary,
+        diaryDocs,
+        homeworkDocs,
+    ] = await Promise.all([
         fetchNameMap(COLLECTIONS.CLASSES, classIds),
         fetchNameMap(COLLECTIONS.SECTIONS, sectionIds),
         subjectIds.length > 0
@@ -244,41 +308,145 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
                   .find({ _id: { $in: subjectIds } })
                   .toArray()
             : Promise.resolve([]),
-        enrichDiaries(diaryDocs),
+        classSectionFilters.length > 0
+            ? getCollection(COLLECTIONS.STUDENTS)
+                  .find({
+                      $or: classSectionFilters,
+                      isActive: { $ne: false },
+                  })
+                  .sort({ rollNumber: 1 })
+                  .toArray()
+            : Promise.resolve([]),
+        classSectionFilters.length > 0
+            ? buildAttendanceSummary({ $or: classSectionFilters })
+            : Promise.resolve({ ...EMPTY_ATTENDANCE }),
+        classSectionFilters.length > 0
+            ? buildAttendanceSummary({
+                  $or: classSectionFilters,
+                  date: { $gte: startOfToday, $lt: endOfToday },
+              })
+            : Promise.resolve({ ...EMPTY_ATTENDANCE }),
+        assignmentTriples.length > 0
+            ? getCollection(COLLECTIONS.DAILY_DIARIES)
+                  .find({ $or: assignmentTriples })
+                  .sort({ date: -1, createdAt: -1 })
+                  .limit(5)
+                  .toArray()
+            : Promise.resolve([]),
+        assignmentTriples.length > 0
+            ? getCollection(COLLECTIONS.HOMEWORK)
+                  .find({
+                      $or: assignmentTriples,
+                      dueDate: { $gte: startOfToday },
+                  })
+                  .sort({ dueDate: 1 })
+                  .limit(5)
+                  .toArray()
+            : Promise.resolve([]),
     ]);
 
-    const classPairSet = new Set<string>();
-    const assignedClasses: TeacherDashboardData["assignedClasses"] = [];
-    for (const assignment of assignments) {
-        if (!assignment.classId || !assignment.sectionId) continue;
-        const cId = assignment.classId.toString();
-        const sId = assignment.sectionId.toString();
-        const pairKey = `${cId}:${sId}`;
-        if (!classPairSet.has(pairKey)) {
-            classPairSet.add(pairKey);
-            assignedClasses.push({
+    const studentUserIds = uniqueObjectIds(studentDocs.map((s) => s.userId));
+    const homeworkIds = homeworkDocs.map((hw) => hw._id);
+
+    const [
+        studentUserMap,
+        recentDiaryEntries,
+        upcomingHomeworkBase,
+        submissionCounts,
+    ] = await Promise.all([
+        fetchNameMap(COLLECTIONS.USERS, studentUserIds),
+        enrichDiaries(diaryDocs),
+        enrichHomework(homeworkDocs),
+        homeworkIds.length > 0
+            ? getCollection(COLLECTIONS.HOMEWORK_SUBMISSIONS)
+                  .aggregate<{ _id: ObjectId; count: number }>([
+                      { $match: { homeworkId: { $in: homeworkIds } } },
+                      { $group: { _id: "$homeworkId", count: { $sum: 1 } } },
+                  ])
+                  .toArray()
+            : Promise.resolve([]),
+    ]);
+
+    const submissionCountMap = new Map<string, number>();
+    for (const row of submissionCounts) {
+        submissionCountMap.set(row._id.toString(), row.count);
+    }
+
+    const subjectMap = new Map<string, { name: string; code: string }>();
+    const assignedSubjects: TeacherDashboardData["assignedSubjects"] = subjectDocs.map(
+        (sub) => {
+            const name = String(sub.name ?? "");
+            const code = String(sub.code ?? "");
+            subjectMap.set(sub._id.toString(), { name, code });
+            return {
+                subjectId: sub._id.toString(),
+                name,
+                code,
+            };
+        }
+    );
+
+    const assignedClasses: TeacherDashboardData["assignedClasses"] =
+        classSectionFilters.map(({ classId, sectionId }) => ({
+            classId: classId.toString(),
+            className: classMap.get(classId.toString()) ?? "Unknown Class",
+            sectionId: sectionId.toString(),
+            sectionName:
+                sectionMap.get(sectionId.toString()) ?? "Unknown Section",
+        }));
+
+    const teachingAssignments: TeacherDashboardData["teachingAssignments"] =
+        assignments.map((a) => {
+            const cId = a.classId?.toString() ?? "";
+            const sId = a.sectionId?.toString() ?? "";
+            const subId = a.subjectId?.toString() ?? "";
+            const subInfo = subjectMap.get(subId);
+            return {
+                id: a._id.toString(),
                 classId: cId,
                 className: classMap.get(cId) ?? "Unknown Class",
                 sectionId: sId,
                 sectionName: sectionMap.get(sId) ?? "Unknown Section",
-            });
-        }
-    }
+                subjectId: subId,
+                subjectName: subInfo?.name ?? "Unknown Subject",
+                subjectCode: subInfo?.code ?? "",
+            };
+        });
 
-    const assignedSubjects: TeacherDashboardData["assignedSubjects"] = subjectDocs.map(
-        (sub) => ({
-            subjectId: sub._id.toString(),
-            name: String(sub.name ?? ""),
-            code: String(sub.code ?? ""),
-        })
-    );
+    const students: TeacherDashboardData["students"] = studentDocs.map((s) => ({
+        studentId: s._id.toString(),
+        studentCode: String(s.studentId ?? ""),
+        name: s.userId
+            ? studentUserMap.get(s.userId.toString()) ?? "Student"
+            : "Student",
+        rollNumber: typeof s.rollNumber === "number" ? s.rollNumber : 0,
+        className: s.classId ? classMap.get(s.classId.toString()) ?? null : null,
+        sectionName: s.sectionId
+            ? sectionMap.get(s.sectionId.toString()) ?? null
+            : null,
+    }));
+
+    const upcomingHomework = upcomingHomeworkBase.map((hw) => ({
+        ...hw,
+        submissionCount: submissionCountMap.get(hw.id) ?? 0,
+    }));
 
     return {
         role: "teacher",
+        hasProfile: true,
+        isActive: true,
+        assignedClassesCount: classIds.length,
+        assignedSectionsCount: assignedClasses.length,
+        assignedSubjectsCount: assignedSubjects.length,
+        totalStudents: students.length,
         assignedClasses,
         assignedSubjects,
+        teachingAssignments,
+        students,
+        attendanceSummary,
         todayAttendanceSummary,
         recentDiaryEntries,
+        upcomingHomework,
     };
 };
 

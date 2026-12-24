@@ -78,12 +78,42 @@ export interface AdminDashboardData {
     recentActivities: ActivityItem[];
 }
 
+export interface TeacherAssignmentDetailItem {
+    id: string;
+    classId: string;
+    className: string;
+    sectionId: string;
+    sectionName: string;
+    subjectId: string;
+    subjectName: string;
+    subjectCode: string;
+}
+
+export interface TeacherStudentItem {
+    studentId: string;
+    studentCode: string;
+    name: string;
+    rollNumber: number;
+    className: string | null;
+    sectionName: string | null;
+}
+
 export interface TeacherDashboardData {
     role: "teacher";
+    hasProfile: boolean;
+    isActive: boolean;
+    assignedClassesCount: number;
+    assignedSectionsCount: number;
+    assignedSubjectsCount: number;
+    totalStudents: number;
     assignedClasses: AssignedClassItem[];
     assignedSubjects: AssignedSubjectItem[];
+    teachingAssignments: TeacherAssignmentDetailItem[];
+    students: TeacherStudentItem[];
+    attendanceSummary: AttendanceSummary;
     todayAttendanceSummary: AttendanceSummary;
     recentDiaryEntries: DiaryEntryItem[];
+    upcomingHomework: (HomeworkItem & { submissionCount?: number })[];
 }
 
 export interface StudentDashboardData {
