@@ -1,0 +1,21 @@
+
+export const COLLECTIONS = {
+    USERS: "users",
+    STUDENTS: "students",
+    PARENT_STUDENTS: "parentStudents",
+    CLASSES: "classes",
+    SECTIONS: "sections",
+    SUBJECTS: "subjects",
+    TEACHER_ASSIGNMENTS: "teacherAssignments",
+    DAILY_DIARIES: "dailyDiaries",
+    ATTENDANCE: "attendance",
+    LEAVE_APPLICATIONS: "leaveApplications",
+    HOMEWORK: "homework",
+    HOMEWORK_SUBMISSIONS: "homeworkSubmissions",
+    STUDY_PLANS: "studyPlans",
+    EXAMS: "exams",
+    RESULTS: "results",
+    ACTIVITIES: "activities",
+    ACTIVITY_PARTICIPANTS: "activityParticipants",
+    NOTIFICATIONS: "notifications",
+} as const;

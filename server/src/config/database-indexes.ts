@@ -1,0 +1,105 @@
+
+import { getDatabase } from "./database.js";
+import { COLLECTIONS } from "./collections.js";
+
+export const createDatabaseIndexes = async (): Promise<void> => {
+    const db = getDatabase();
+
+    try {
+        // Students
+        await db.collection(COLLECTIONS.STUDENTS).createIndexes([
+            { key: { userId: 1 } },
+            { key: { studentId: 1 } },
+            { key: { classId: 1, sectionId: 1 } },
+            { key: { classId: 1, sectionId: 1, rollNumber: 1 } },
+        ]);
+
+        // Parent-Student relationships
+        await db.collection(COLLECTIONS.PARENT_STUDENTS).createIndexes([
+            { key: { parentId: 1 } },
+            { key: { studentId: 1 } },
+            { key: { parentId: 1, studentId: 1 } },
+        ]);
+
+        // Classes and sections
+        await db.collection(COLLECTIONS.CLASSES).createIndex({
+            name: 1,
+        });
+
+        await db.collection(COLLECTIONS.SECTIONS).createIndex({
+            classId: 1,
+        });
+
+        // Teacher assignments
+        await db.collection(COLLECTIONS.TEACHER_ASSIGNMENTS).createIndexes([
+            { key: { teacherId: 1 } },
+            { key: { classId: 1, sectionId: 1, subjectId: 1 } },
+        ]);
+
+        // Daily diaries
+        await db.collection(COLLECTIONS.DAILY_DIARIES).createIndexes([
+            { key: { classId: 1, date: -1 } },
+            { key: { teacherId: 1, date: -1 } },
+        ]);
+
+        // Attendance
+        await db.collection(COLLECTIONS.ATTENDANCE).createIndexes([
+            { key: { studentId: 1, date: -1 } },
+            { key: { classId: 1, date: -1 } },
+        ]);
+
+        // Leave applications
+        await db.collection(COLLECTIONS.LEAVE_APPLICATIONS).createIndexes([
+            { key: { studentId: 1, createdAt: -1 } },
+            { key: { status: 1, createdAt: -1 } },
+        ]);
+
+        // Homework
+        await db.collection(COLLECTIONS.HOMEWORK).createIndexes([
+            { key: { classId: 1, dueDate: 1 } },
+            { key: { teacherId: 1, createdAt: -1 } },
+        ]);
+
+        // Homework submissions
+        await db.collection(COLLECTIONS.HOMEWORK_SUBMISSIONS).createIndexes([
+            { key: { homeworkId: 1 } },
+            { key: { studentId: 1, homeworkId: 1 } },
+        ]);
+
+        // Study plans
+        await db.collection(COLLECTIONS.STUDY_PLANS).createIndexes([
+            { key: { studentId: 1, date: 1 } },
+        ]);
+
+        // Exams and results
+        await db.collection(COLLECTIONS.EXAMS).createIndex({
+            classId: 1,
+            examDate: 1,
+        });
+
+        await db.collection(COLLECTIONS.RESULTS).createIndexes([
+            { key: { studentId: 1, examId: 1 } },
+            { key: { examId: 1 } },
+        ]);
+
+        // Activities
+        await db.collection(COLLECTIONS.ACTIVITIES).createIndex({
+            activityDate: 1,
+        });
+
+        await db.collection(COLLECTIONS.ACTIVITY_PARTICIPANTS).createIndexes([
+            { key: { activityId: 1 } },
+            { key: { studentId: 1 } },
+        ]);
+
+        // Notifications
+        await db.collection(COLLECTIONS.NOTIFICATIONS).createIndexes([
+            { key: { userId: 1, createdAt: -1 } },
+        ]);
+
+        console.log("MongoDB indexes created successfully.");
+    } catch (error) {
+        console.error("Failed to create MongoDB indexes:", error);
+        throw error;
+    }
+};

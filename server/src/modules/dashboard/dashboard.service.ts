@@ -1,0 +1,522 @@
+import { ObjectId, type Document, type Filter } from "mongodb";
+
+import { COLLECTIONS } from "../../config/collections.js";
+import { getCollection } from "../../config/database.js";
+import type { AuthenticatedUser } from "../../types/auth.types.js";
+import AppError from "../../utils/app-error.js";
+import type {
+    ActivityCoordinatorDashboardData,
+    ActivityItem,
+    AdminDashboardData,
+    AttendanceSummary,
+    DashboardData,
+    DiaryEntryItem,
+    ExamItem,
+    HomeworkItem,
+    ParentDashboardData,
+    StudentDashboardData,
+    TeacherDashboardData,
+} from "./dashboard.types.js";
+
+const EMPTY_ATTENDANCE: AttendanceSummary = {
+    present: 0,
+    absent: 0,
+    late: 0,
+    excused: 0,
+    total: 0,
+};
+
+const toObjectId = (id: string): ObjectId | null => {
+    return ObjectId.isValid(id) ? new ObjectId(id) : null;
+};
+
+const toIsoString = (value: unknown): string => {
+    if (value instanceof Date) {
+        return value.toISOString();
+    }
+    if (typeof value === "string") {
+        return value;
+    }
+    return new Date().toISOString();
+};
+
+const getTodayRange = (): { startOfToday: Date; endOfToday: Date } => {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const endOfToday = new Date(startOfToday);
+    endOfToday.setDate(endOfToday.getDate() + 1);
+
+    return { startOfToday, endOfToday };
+};
+
+const fetchNameMap = async (
+    collectionName: (typeof COLLECTIONS)[keyof typeof COLLECTIONS],
+    ids: ObjectId[],
+    fieldName: string = "name"
+): Promise<Map<string, string>> => {
+    if (ids.length === 0) {
+        return new Map();
+    }
+
+    const docs = await getCollection(collectionName)
+        .find({ _id: { $in: ids } })
+        .toArray();
+
+    const map = new Map<string, string>();
+    for (const doc of docs) {
+        const value = doc[fieldName];
+        if (typeof value === "string") {
+            map.set(doc._id.toString(), value);
+        }
+    }
+    return map;
+};
+
+const uniqueObjectIds = (values: unknown[]): ObjectId[] => {
+    const seen = new Set<string>();
+    const result: ObjectId[] = [];
+
+    for (const val of values) {
+        if (val instanceof ObjectId) {
+            const key = val.toString();
+            if (!seen.has(key)) {
+                seen.add(key);
+                result.push(val);
+            }
+        }
+    }
+
+    return result;
+};
+
+const buildAttendanceSummary = async (
+    matchFilter: Filter<Document>
+): Promise<AttendanceSummary> => {
+    const rows = await getCollection(COLLECTIONS.ATTENDANCE)
+        .aggregate<{ _id: string; count: number }>([
+            { $match: matchFilter },
+            { $group: { _id: "$status", count: { $sum: 1 } } },
+        ])
+        .toArray();
+
+    const summary: AttendanceSummary = { ...EMPTY_ATTENDANCE };
+
+    for (const row of rows) {
+        if (
+            row._id === "present" ||
+            row._id === "absent" ||
+            row._id === "late" ||
+            row._id === "excused"
+        ) {
+            summary[row._id] = row.count;
+            summary.total += row.count;
+        }
+    }
+
+    return summary;
+};
+
+const enrichDiaries = async (docs: Document[]): Promise<DiaryEntryItem[]> => {
+    if (docs.length === 0) {
+        return [];
+    }
+
+    const classIds = uniqueObjectIds(docs.map((d) => d.classId));
+    const sectionIds = uniqueObjectIds(docs.map((d) => d.sectionId));
+    const subjectIds = uniqueObjectIds(docs.map((d) => d.subjectId));
+
+    const [classMap, sectionMap, subjectMap] = await Promise.all([
+        fetchNameMap(COLLECTIONS.CLASSES, classIds),
+        fetchNameMap(COLLECTIONS.SECTIONS, sectionIds),
+        fetchNameMap(COLLECTIONS.SUBJECTS, subjectIds),
+    ]);
+
+    return docs.map((doc) => ({
+        id: doc._id.toString(),
+        title: String(doc.title ?? ""),
+        content: String(doc.content ?? ""),
+        date: toIsoString(doc.date),
+        className: doc.classId ? classMap.get(doc.classId.toString()) ?? null : null,
+        sectionName: doc.sectionId ? sectionMap.get(doc.sectionId.toString()) ?? null : null,
+        subjectName: doc.subjectId ? subjectMap.get(doc.subjectId.toString()) ?? null : null,
+    }));
+};
+
+const enrichHomework = async (docs: Document[]): Promise<HomeworkItem[]> => {
+    if (docs.length === 0) {
+        return [];
+    }
+
+    const classIds = uniqueObjectIds(docs.map((d) => d.classId));
+    const sectionIds = uniqueObjectIds(docs.map((d) => d.sectionId));
+    const subjectIds = uniqueObjectIds(docs.map((d) => d.subjectId));
+
+    const [classMap, sectionMap, subjectMap] = await Promise.all([
+        fetchNameMap(COLLECTIONS.CLASSES, classIds),
+        fetchNameMap(COLLECTIONS.SECTIONS, sectionIds),
+        fetchNameMap(COLLECTIONS.SUBJECTS, subjectIds),
+    ]);
+
+    return docs.map((doc) => ({
+        id: doc._id.toString(),
+        title: String(doc.title ?? ""),
+        description: String(doc.description ?? ""),
+        dueDate: toIsoString(doc.dueDate),
+        className: doc.classId ? classMap.get(doc.classId.toString()) ?? null : null,
+        sectionName: doc.sectionId ? sectionMap.get(doc.sectionId.toString()) ?? null : null,
+        subjectName: doc.subjectId ? subjectMap.get(doc.subjectId.toString()) ?? null : null,
+    }));
+};
+
+const mapActivities = (docs: Document[]): ActivityItem[] => {
+    return docs.map((doc) => ({
+        id: doc._id.toString(),
+        title: String(doc.title ?? ""),
+        description: String(doc.description ?? ""),
+        date: toIsoString(doc.date),
+        location: String(doc.location ?? ""),
+    }));
+};
+
+const getAdminDashboard = async (): Promise<AdminDashboardData> => {
+    const usersCol = getCollection(COLLECTIONS.USERS);
+    const classesCol = getCollection(COLLECTIONS.CLASSES);
+    const activitiesCol = getCollection(COLLECTIONS.ACTIVITIES);
+
+    const [totalStudents, totalTeachers, totalParents, totalClasses, recentActivityDocs] =
+        await Promise.all([
+            usersCol.countDocuments({ role: "student" }),
+            usersCol.countDocuments({ role: "teacher" }),
+            usersCol.countDocuments({ role: "parent" }),
+            classesCol.countDocuments({}),
+            activitiesCol.find({}).sort({ date: -1 }).limit(5).toArray(),
+        ]);
+
+    return {
+        role: "admin",
+        totalStudents,
+        totalTeachers,
+        totalParents,
+        totalClasses,
+        recentActivities: mapActivities(recentActivityDocs),
+    };
+};
+
+const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData> => {
+    const teacherObjectId = toObjectId(userId);
+    if (!teacherObjectId) {
+        return {
+            role: "teacher",
+            assignedClasses: [],
+            assignedSubjects: [],
+            todayAttendanceSummary: { ...EMPTY_ATTENDANCE },
+            recentDiaryEntries: [],
+        };
+    }
+
+    const { startOfToday, endOfToday } = getTodayRange();
+
+    const [assignments, todayAttendanceSummary, diaryDocs] = await Promise.all([
+        getCollection(COLLECTIONS.TEACHER_ASSIGNMENTS)
+            .find({ teacherId: teacherObjectId })
+            .toArray(),
+        buildAttendanceSummary({
+            markedBy: teacherObjectId,
+            date: { $gte: startOfToday, $lt: endOfToday },
+        }),
+        getCollection(COLLECTIONS.DAILY_DIARIES)
+            .find({ teacherId: teacherObjectId })
+            .sort({ date: -1, createdAt: -1 })
+            .limit(5)
+            .toArray(),
+    ]);
+
+    const classIds = uniqueObjectIds(assignments.map((a) => a.classId));
+    const sectionIds = uniqueObjectIds(assignments.map((a) => a.sectionId));
+    const subjectIds = uniqueObjectIds(assignments.map((a) => a.subjectId));
+
+    const [classMap, sectionMap, subjectDocs, recentDiaryEntries] = await Promise.all([
+        fetchNameMap(COLLECTIONS.CLASSES, classIds),
+        fetchNameMap(COLLECTIONS.SECTIONS, sectionIds),
+        subjectIds.length > 0
+            ? getCollection(COLLECTIONS.SUBJECTS)
+                  .find({ _id: { $in: subjectIds } })
+                  .toArray()
+            : Promise.resolve([]),
+        enrichDiaries(diaryDocs),
+    ]);
+
+    const classPairSet = new Set<string>();
+    const assignedClasses: TeacherDashboardData["assignedClasses"] = [];
+    for (const assignment of assignments) {
+        if (!assignment.classId || !assignment.sectionId) continue;
+        const cId = assignment.classId.toString();
+        const sId = assignment.sectionId.toString();
+        const pairKey = `${cId}:${sId}`;
+        if (!classPairSet.has(pairKey)) {
+            classPairSet.add(pairKey);
+            assignedClasses.push({
+                classId: cId,
+                className: classMap.get(cId) ?? "Unknown Class",
+                sectionId: sId,
+                sectionName: sectionMap.get(sId) ?? "Unknown Section",
+            });
+        }
+    }
+
+    const assignedSubjects: TeacherDashboardData["assignedSubjects"] = subjectDocs.map(
+        (sub) => ({
+            subjectId: sub._id.toString(),
+            name: String(sub.name ?? ""),
+            code: String(sub.code ?? ""),
+        })
+    );
+
+    return {
+        role: "teacher",
+        assignedClasses,
+        assignedSubjects,
+        todayAttendanceSummary,
+        recentDiaryEntries,
+    };
+};
+
+const getStudentDashboard = async (userId: string): Promise<StudentDashboardData> => {
+    const userObjectId = toObjectId(userId);
+    if (!userObjectId) {
+        return {
+            role: "student",
+            hasProfile: false,
+            attendanceSummary: { ...EMPTY_ATTENDANCE },
+            recentDiaryEntries: [],
+            upcomingHomework: [],
+            upcomingExams: [],
+        };
+    }
+
+    const student = await getCollection(COLLECTIONS.STUDENTS).findOne({
+        userId: userObjectId,
+    });
+
+    if (!student) {
+        return {
+            role: "student",
+            hasProfile: false,
+            attendanceSummary: { ...EMPTY_ATTENDANCE },
+            recentDiaryEntries: [],
+            upcomingHomework: [],
+            upcomingExams: [],
+        };
+    }
+
+    const { startOfToday } = getTodayRange();
+
+    const [attendanceSummary, diaryDocs, homeworkDocs, examDocs] = await Promise.all([
+        buildAttendanceSummary({ studentId: student._id }),
+        getCollection(COLLECTIONS.DAILY_DIARIES)
+            .find({ classId: student.classId, sectionId: student.sectionId })
+            .sort({ date: -1, createdAt: -1 })
+            .limit(5)
+            .toArray(),
+        getCollection(COLLECTIONS.HOMEWORK)
+            .find({
+                classId: student.classId,
+                sectionId: student.sectionId,
+                dueDate: { $gte: startOfToday },
+            })
+            .sort({ dueDate: 1 })
+            .limit(5)
+            .toArray(),
+        getCollection(COLLECTIONS.EXAMS)
+            .find({
+                classId: student.classId,
+                endDate: { $gte: startOfToday },
+            })
+            .sort({ startDate: 1 })
+            .limit(5)
+            .toArray(),
+    ]);
+
+    const classIds = uniqueObjectIds(examDocs.map((e) => e.classId));
+
+    const [recentDiaryEntries, upcomingHomework, classMap] = await Promise.all([
+        enrichDiaries(diaryDocs),
+        enrichHomework(homeworkDocs),
+        fetchNameMap(COLLECTIONS.CLASSES, classIds),
+    ]);
+
+    const upcomingExams: ExamItem[] = examDocs.map((doc) => ({
+        id: doc._id.toString(),
+        name: String(doc.name ?? ""),
+        academicYear: String(doc.academicYear ?? ""),
+        startDate: toIsoString(doc.startDate),
+        endDate: toIsoString(doc.endDate),
+        className: doc.classId ? classMap.get(doc.classId.toString()) ?? null : null,
+    }));
+
+    return {
+        role: "student",
+        hasProfile: true,
+        attendanceSummary,
+        recentDiaryEntries,
+        upcomingHomework,
+        upcomingExams,
+    };
+};
+
+const getParentDashboard = async (userId: string): Promise<ParentDashboardData> => {
+    const parentObjectId = toObjectId(userId);
+    if (!parentObjectId) {
+        return {
+            role: "parent",
+            linkedChildren: [],
+            attendanceSummary: { ...EMPTY_ATTENDANCE },
+            recentDiaryEntries: [],
+            upcomingHomework: [],
+        };
+    }
+
+    // Strictly query only children linked to this authenticated parent
+    const parentLinks = await getCollection(COLLECTIONS.PARENT_STUDENTS)
+        .find({ parentId: parentObjectId })
+        .toArray();
+
+    const linkedStudentIds = uniqueObjectIds(parentLinks.map((link) => link.studentId));
+    if (linkedStudentIds.length === 0) {
+        return {
+            role: "parent",
+            linkedChildren: [],
+            attendanceSummary: { ...EMPTY_ATTENDANCE },
+            recentDiaryEntries: [],
+            upcomingHomework: [],
+        };
+    }
+
+    const students = await getCollection(COLLECTIONS.STUDENTS)
+        .find({ _id: { $in: linkedStudentIds } })
+        .toArray();
+
+    if (students.length === 0) {
+        return {
+            role: "parent",
+            linkedChildren: [],
+            attendanceSummary: { ...EMPTY_ATTENDANCE },
+            recentDiaryEntries: [],
+            upcomingHomework: [],
+        };
+    }
+
+    const childUserIds = uniqueObjectIds(students.map((s) => s.userId));
+    const classIds = uniqueObjectIds(students.map((s) => s.classId));
+    const sectionIds = uniqueObjectIds(students.map((s) => s.sectionId));
+
+    const classSectionFilters = students
+        .filter((s) => s.classId && s.sectionId)
+        .map((s) => ({ classId: s.classId, sectionId: s.sectionId }));
+
+    const { startOfToday } = getTodayRange();
+
+    const [userMap, classMap, sectionMap, attendanceSummary, diaryDocs, homeworkDocs] =
+        await Promise.all([
+            fetchNameMap(COLLECTIONS.USERS, childUserIds),
+            fetchNameMap(COLLECTIONS.CLASSES, classIds),
+            fetchNameMap(COLLECTIONS.SECTIONS, sectionIds),
+            buildAttendanceSummary({ studentId: { $in: linkedStudentIds } }),
+            classSectionFilters.length > 0
+                ? getCollection(COLLECTIONS.DAILY_DIARIES)
+                      .find({ $or: classSectionFilters })
+                      .sort({ date: -1, createdAt: -1 })
+                      .limit(5)
+                      .toArray()
+                : Promise.resolve([]),
+            classSectionFilters.length > 0
+                ? getCollection(COLLECTIONS.HOMEWORK)
+                      .find({
+                          $or: classSectionFilters,
+                          dueDate: { $gte: startOfToday },
+                      })
+                      .sort({ dueDate: 1 })
+                      .limit(5)
+                      .toArray()
+                : Promise.resolve([]),
+        ]);
+
+    const [recentDiaryEntries, upcomingHomework] = await Promise.all([
+        enrichDiaries(diaryDocs),
+        enrichHomework(homeworkDocs),
+    ]);
+
+    const linkedChildren = students.map((student) => ({
+        studentId: student._id.toString(),
+        studentCode: String(student.studentId ?? ""),
+        name: student.userId
+            ? userMap.get(student.userId.toString()) ?? "Student"
+            : "Student",
+        className: student.classId
+            ? classMap.get(student.classId.toString()) ?? null
+            : null,
+        sectionName: student.sectionId
+            ? sectionMap.get(student.sectionId.toString()) ?? null
+            : null,
+        rollNumber: typeof student.rollNumber === "number" ? student.rollNumber : 0,
+    }));
+
+    return {
+        role: "parent",
+        linkedChildren,
+        attendanceSummary,
+        recentDiaryEntries,
+        upcomingHomework,
+    };
+};
+
+const getActivityCoordinatorDashboard =
+    async (): Promise<ActivityCoordinatorDashboardData> => {
+        const { startOfToday } = getTodayRange();
+        const activitiesCol = getCollection(COLLECTIONS.ACTIVITIES);
+        const participantsCol = getCollection(COLLECTIONS.ACTIVITY_PARTICIPANTS);
+
+        const [
+            totalActivities,
+            upcomingActivitiesCount,
+            registeredParticipantsCount,
+            upcomingActivityDocs,
+        ] = await Promise.all([
+            activitiesCol.countDocuments({}),
+            activitiesCol.countDocuments({ date: { $gte: startOfToday } }),
+            participantsCol.countDocuments({ status: "registered" }),
+            activitiesCol
+                .find({ date: { $gte: startOfToday } })
+                .sort({ date: 1 })
+                .limit(5)
+                .toArray(),
+        ]);
+
+        return {
+            role: "activityCoordinator",
+            totalActivities,
+            upcomingActivitiesCount,
+            registeredParticipantsCount,
+            upcomingActivities: mapActivities(upcomingActivityDocs),
+        };
+    };
+
+export const getDashboardDataForUser = async (
+    user: AuthenticatedUser
+): Promise<DashboardData> => {
+    switch (user.role) {
+        case "admin":
+            return getAdminDashboard();
+        case "teacher":
+            return getTeacherDashboard(user.id);
+        case "student":
+            return getStudentDashboard(user.id);
+        case "parent":
+            return getParentDashboard(user.id);
+        case "activityCoordinator":
+            return getActivityCoordinatorDashboard();
+        default:
+            throw new AppError("Unsupported user role.", 403);
+    }
+};

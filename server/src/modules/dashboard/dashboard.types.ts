@@ -1,0 +1,115 @@
+export interface AttendanceSummary {
+    present: number;
+    absent: number;
+    late: number;
+    excused: number;
+    total: number;
+}
+
+export interface ActivityItem {
+    id: string;
+    title: string;
+    description: string;
+    date: string;
+    location: string;
+}
+
+export interface DiaryEntryItem {
+    id: string;
+    title: string;
+    content: string;
+    date: string;
+    className: string | null;
+    sectionName: string | null;
+    subjectName: string | null;
+}
+
+export interface HomeworkItem {
+    id: string;
+    title: string;
+    description: string;
+    dueDate: string;
+    className: string | null;
+    sectionName: string | null;
+    subjectName: string | null;
+}
+
+export interface ExamItem {
+    id: string;
+    name: string;
+    academicYear: string;
+    startDate: string;
+    endDate: string;
+    className: string | null;
+}
+
+export interface AssignedClassItem {
+    classId: string;
+    className: string;
+    sectionId: string;
+    sectionName: string;
+}
+
+export interface AssignedSubjectItem {
+    subjectId: string;
+    name: string;
+    code: string;
+}
+
+export interface LinkedChildItem {
+    studentId: string;
+    studentCode: string;
+    name: string;
+    className: string | null;
+    sectionName: string | null;
+    rollNumber: number;
+}
+
+export interface AdminDashboardData {
+    role: "admin";
+    totalStudents: number;
+    totalTeachers: number;
+    totalParents: number;
+    totalClasses: number;
+    recentActivities: ActivityItem[];
+}
+
+export interface TeacherDashboardData {
+    role: "teacher";
+    assignedClasses: AssignedClassItem[];
+    assignedSubjects: AssignedSubjectItem[];
+    todayAttendanceSummary: AttendanceSummary;
+    recentDiaryEntries: DiaryEntryItem[];
+}
+
+export interface StudentDashboardData {
+    role: "student";
+    hasProfile: boolean;
+    attendanceSummary: AttendanceSummary;
+    recentDiaryEntries: DiaryEntryItem[];
+    upcomingHomework: HomeworkItem[];
+    upcomingExams: ExamItem[];
+}
+
+export interface ParentDashboardData {
+    role: "parent";
+    linkedChildren: LinkedChildItem[];
+    attendanceSummary: AttendanceSummary;
+    recentDiaryEntries: DiaryEntryItem[];
+    upcomingHomework: HomeworkItem[];
+}
+
+export interface ActivityCoordinatorDashboardData {
+    role: "activityCoordinator";
+    totalActivities: number;
+    upcomingActivitiesCount: number;
+    registeredParticipantsCount: number;
+    upcomingActivities: ActivityItem[];
+}
+
+export type DashboardData =
+    | AdminDashboardData
+    | TeacherDashboardData
+    | StudentDashboardData
+    | ParentDashboardData
+    | ActivityCoordinatorDashboardData;
