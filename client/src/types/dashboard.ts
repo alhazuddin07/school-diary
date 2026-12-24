@@ -47,6 +47,50 @@ export interface DiaryEntryItem {
     className: string | null;
     sectionName: string | null;
     subjectName: string | null;
+    teacherName?: string | null;
+    classwork?: string | null;
+    homeworkInstructions?: string | null;
+}
+
+export interface StudentProfileSummary {
+    studentId: string;
+    studentCode: string;
+    name: string;
+    rollNumber: number;
+    className: string | null;
+    sectionName: string | null;
+}
+
+export interface StudentAttendanceItem {
+    id: string;
+    date: string;
+    status: "present" | "absent" | "late" | "excused";
+    remarks: string | null;
+}
+
+export interface StudentHomeworkStats {
+    pending: number;
+    submitted: number;
+    evaluated: number;
+    returned: number;
+}
+
+export interface StudentHomeworkDashboardItem {
+    id: string;
+    title: string;
+    description: string;
+    dueDate: string;
+    dueDateKey: string;
+    isOverdue: boolean;
+    subjectName: string | null;
+    className: string | null;
+    sectionName: string | null;
+    isSubmitted: boolean;
+    evaluationStatus: "pending" | "evaluated" | "returned" | null;
+    marks: number | null;
+    maxMarks: number | null;
+    percentage: number | null;
+    feedback: string | null;
 }
 
 export interface HomeworkItem {
@@ -144,10 +188,17 @@ export interface TeacherDashboardData {
 export interface StudentDashboardData {
     role: "student";
     hasProfile: boolean;
+    isActive: boolean;
+    profile: StudentProfileSummary | null;
     attendanceSummary: AttendanceSummary;
+    attendancePercentage: number | null;
+    recentAttendance: StudentAttendanceItem[];
+    homeworkStats: StudentHomeworkStats;
+    homeworkItems: StudentHomeworkDashboardItem[];
     recentDiaryEntries: DiaryEntryItem[];
     upcomingHomework: HomeworkItem[];
     upcomingExams: ExamItem[];
+    subjects: AssignedSubjectItem[];
 }
 
 export interface ParentDashboardData {
