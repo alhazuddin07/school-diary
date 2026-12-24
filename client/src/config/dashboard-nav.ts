@@ -76,6 +76,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             description: "Create and manage daily classroom diary entries.",
         },
         {
+            label: "Homework",
+            href: "/dashboard/homework",
+            icon: "FileEdit",
+            description: "Create and manage student homework assignments.",
+        },
+        {
             label: "Reports",
             href: "/dashboard/reports",
             icon: "BarChart3",

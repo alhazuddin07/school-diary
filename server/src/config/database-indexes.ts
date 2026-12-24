@@ -119,6 +119,7 @@ export const createDatabaseIndexes = async (): Promise<void> => {
         // Homework
         await db.collection(COLLECTIONS.HOMEWORK).createIndexes([
             { key: { classId: 1, dueDate: 1 } },
+            { key: { classId: 1, sectionId: 1, dueDate: 1 } },
             { key: { teacherId: 1, createdAt: -1 } },
         ]);
 
@@ -126,6 +127,7 @@ export const createDatabaseIndexes = async (): Promise<void> => {
         await db.collection(COLLECTIONS.HOMEWORK_SUBMISSIONS).createIndexes([
             { key: { homeworkId: 1 } },
             { key: { studentId: 1, homeworkId: 1 } },
+            { key: { homeworkId: 1, studentId: 1 }, unique: true },
         ]);
 
         // Study plans

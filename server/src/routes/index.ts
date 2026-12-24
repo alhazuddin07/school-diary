@@ -5,6 +5,7 @@ import attendanceRouter from "../modules/attendance/attendance.route.js";
 import classesRouter from "../modules/classes/classes.route.js";
 import dailyDiariesRouter from "../modules/daily-diaries/daily-diaries.route.js";
 import dashboardRouter from "../modules/dashboard/dashboard.route.js";
+import homeworkRouter from "../modules/homework/homework.route.js";
 import parentStudentLinksRouter from "../modules/parent-student-links/parent-student-links.route.js";
 import parentsRouter from "../modules/parents/parents.route.js";
 import sectionsRouter from "../modules/sections/sections.route.js";
@@ -48,6 +49,9 @@ v1Router.use("/attendance", attendanceRouter);
 
 // Daily Diary management
 v1Router.use("/daily-diaries", dailyDiariesRouter);
+
+// Homework management
+v1Router.use("/homework", homeworkRouter);
 
 // Mount versioned routes
 router.use("/v1", v1Router);
