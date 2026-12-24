@@ -1,10 +1,16 @@
+export type EvaluationStatus = "pending" | "evaluated" | "returned";
+
 export interface StudentOwnSubmission {
     id: string;
     content: string;
     submittedAt: string | null;
     updatedAt: string | null;
     marks: number | null;
+    maxMarks: number | null;
+    percentage: number | null;
     feedback: string | null;
+    evaluationStatus: EvaluationStatus;
+    evaluatedAt: string | null;
 }
 
 export interface ChildHomeworkStatus {
@@ -13,6 +19,12 @@ export interface ChildHomeworkStatus {
     studentCode: string;
     isSubmitted: boolean;
     submittedAt: string | null;
+    evaluationStatus: EvaluationStatus | null;
+    marks: number | null;
+    maxMarks: number | null;
+    percentage: number | null;
+    feedback: string | null;
+    evaluatedAt: string | null;
 }
 
 export interface HomeworkItem {
@@ -62,9 +74,26 @@ export interface HomeworkSubmissionDetail {
     rollNumber: number;
     content: string;
     submittedAt: string | null;
+    createdAt: string | null;
     updatedAt: string | null;
     marks: number | null;
+    maxMarks: number | null;
+    percentage: number | null;
     feedback: string | null;
+    evaluationStatus: EvaluationStatus;
+    evaluatedBy: string | null;
+    evaluatedByName: string | null;
+    evaluatedAt: string | null;
+}
+
+export interface EvaluateSubmissionPayload {
+    marks: number;
+    maxMarks: number;
+    feedback?: string;
+}
+
+export interface ReturnSubmissionPayload {
+    feedback: string;
 }
 
 export interface HomeworkFormOptions {

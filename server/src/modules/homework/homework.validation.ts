@@ -8,6 +8,13 @@ export const homeworkObjectIdSchema = z
         message: "Invalid homework ID format.",
     });
 
+export const submissionObjectIdSchema = z
+    .string()
+    .trim()
+    .refine((val) => ObjectId.isValid(val), {
+        message: "Invalid submission ID format.",
+    });
+
 const requiredObjectId = (label: string) =>
     z
         .string()
@@ -98,6 +105,34 @@ export const submitHomeworkSchema = z.object({
         .max(5000, "Submission must be at most 5000 characters."),
 });
 
+export const evaluateSubmissionSchema = z
+    .object({
+        marks: z.coerce
+            .number({ message: "Obtained marks must be a valid number." })
+            .finite("Obtained marks must be a valid number.")
+            .min(0, "Obtained marks cannot be negative."),
+        maxMarks: z.coerce
+            .number({ message: "Maximum marks must be a valid number." })
+            .finite("Maximum marks must be a valid number.")
+            .gt(0, "Maximum marks must be greater than zero."),
+        feedback: z
+            .string()
+            .trim()
+            .max(2000, "Feedback must be at most 2000 characters.")
+            .optional(),
+    })
+    .refine((data) => data.marks <= data.maxMarks, {
+        message: "Obtained marks cannot exceed maximum marks.",
+    });
+
+export const returnSubmissionSchema = z.object({
+    feedback: z
+        .string()
+        .trim()
+        .min(1, "Feedback is required when returning homework for revision.")
+        .max(2000, "Feedback must be at most 2000 characters."),
+});
+
 export const listHomeworkQuerySchema = z.object({
     search: z
         .string()
@@ -139,4 +174,6 @@ export const listHomeworkQuerySchema = z.object({
 export type CreateHomeworkInput = z.infer<typeof createHomeworkSchema>;
 export type UpdateHomeworkInput = z.infer<typeof updateHomeworkSchema>;
 export type SubmitHomeworkInput = z.infer<typeof submitHomeworkSchema>;
+export type EvaluateSubmissionInput = z.infer<typeof evaluateSubmissionSchema>;
+export type ReturnSubmissionInput = z.infer<typeof returnSubmissionSchema>;
 export type ListHomeworkQuery = z.infer<typeof listHomeworkQuerySchema>;

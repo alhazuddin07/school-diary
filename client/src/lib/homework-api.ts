@@ -1,10 +1,12 @@
 import type {
     CreateHomeworkPayload,
+    EvaluateSubmissionPayload,
     HomeworkFormOptions,
     HomeworkItem,
     HomeworkSubmissionDetail,
     ListHomeworkParams,
     PaginatedHomeworkResponse,
+    ReturnSubmissionPayload,
     StudentOwnSubmission,
     UpdateHomeworkPayload,
 } from "@/types/homework";
@@ -125,5 +127,31 @@ export function fetchHomeworkSubmissions(
 ): Promise<HomeworkSubmissionDetail[]> {
     return requestHomeworkApi<HomeworkSubmissionDetail[]>(
         `/${encodeURIComponent(homeworkId)}/submissions`
+    );
+}
+
+export function evaluateHomeworkSubmission(
+    submissionId: string,
+    payload: EvaluateSubmissionPayload
+): Promise<HomeworkSubmissionDetail> {
+    return requestHomeworkApi<HomeworkSubmissionDetail>(
+        `/submissions/${encodeURIComponent(submissionId)}/evaluate`,
+        {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+        }
+    );
+}
+
+export function returnHomeworkSubmission(
+    submissionId: string,
+    payload: ReturnSubmissionPayload
+): Promise<HomeworkSubmissionDetail> {
+    return requestHomeworkApi<HomeworkSubmissionDetail>(
+        `/submissions/${encodeURIComponent(submissionId)}/return`,
+        {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+        }
     );
 }

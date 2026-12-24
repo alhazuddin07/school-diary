@@ -239,9 +239,32 @@ const schemas: Record<string, Document> = {
             content: string,
             fileUrl: string,
             submittedAt: date,
+            createdAt: date,
             updatedAt: date,
             marks: number,
+            maxMarks: number,
             feedback: string,
+            evaluationStatus: {
+                enum: ["pending", "evaluated", "returned"],
+            },
+            evaluatedBy: objectId,
+            evaluatedAt: date,
+            evaluationHistory: {
+                bsonType: "array",
+                items: {
+                    bsonType: "object",
+                    properties: {
+                        action: {
+                            enum: ["evaluated", "returned"],
+                        },
+                        marks: number,
+                        maxMarks: number,
+                        feedback: string,
+                        evaluatedBy: objectId,
+                        evaluatedAt: date,
+                    },
+                },
+            },
         },
     },
 

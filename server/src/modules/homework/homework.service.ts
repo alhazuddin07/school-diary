@@ -11,6 +11,7 @@ import type { AuthenticatedUser } from "../../types/auth.types.js";
 import AppError from "../../utils/app-error.js";
 import type {
     ChildHomeworkStatus,
+    EvaluationStatus,
     HomeworkFormOptions,
     HomeworkItem,
     HomeworkSubmissionDetail,
@@ -19,7 +20,9 @@ import type {
 } from "./homework.types.js";
 import type {
     CreateHomeworkInput,
+    EvaluateSubmissionInput,
     ListHomeworkQuery,
+    ReturnSubmissionInput,
     SubmitHomeworkInput,
     UpdateHomeworkInput,
 } from "./homework.validation.js";
@@ -59,6 +62,29 @@ const toIsoOrNull = (value: unknown): string | null => {
         return value;
     }
     return null;
+};
+
+const normalizeEvaluationStatus = (value: unknown): EvaluationStatus => {
+    if (value === "evaluated" || value === "returned" || value === "pending") {
+        return value;
+    }
+    return "pending";
+};
+
+const computePercentage = (
+    marks: number | null,
+    maxMarks: number | null
+): number | null => {
+    if (
+        marks === null ||
+        maxMarks === null ||
+        typeof marks !== "number" ||
+        typeof maxMarks !== "number" ||
+        maxMarks <= 0
+    ) {
+        return null;
+    }
+    return Math.round((marks / maxMarks) * 1000) / 10;
 };
 
 const getTeacherProfileForUser = async (
@@ -736,13 +762,19 @@ export const listHomework = async (
 
         const subMap = new Map<string, StudentOwnSubmission>();
         for (const s of subs) {
+            const marks = typeof s.marks === "number" ? s.marks : null;
+            const maxMarks = typeof s.maxMarks === "number" ? s.maxMarks : null;
             subMap.set(s.homeworkId.toString(), {
                 id: s._id.toString(),
                 content: String(s.content ?? ""),
                 submittedAt: toIsoOrNull(s.submittedAt),
                 updatedAt: toIsoOrNull(s.updatedAt),
-                marks: typeof s.marks === "number" ? s.marks : null,
+                marks,
+                maxMarks,
+                percentage: computePercentage(marks, maxMarks),
                 feedback: typeof s.feedback === "string" ? s.feedback : null,
+                evaluationStatus: normalizeEvaluationStatus(s.evaluationStatus),
+                evaluatedAt: toIsoOrNull(s.evaluatedAt),
             });
         }
 
@@ -792,6 +824,12 @@ export const listHomework = async (
 
             item.childSubmissions = matchingChildren.map((child): ChildHomeworkStatus => {
                 const sub = subKeyMap.get(`${item.id}:${child._id.toString()}`);
+                const marks =
+                    sub && typeof sub.marks === "number" ? sub.marks : null;
+                const maxMarks =
+                    sub && typeof sub.maxMarks === "number"
+                        ? sub.maxMarks
+                        : null;
                 return {
                     studentId: child._id.toString(),
                     studentName: child.userId
@@ -800,6 +838,17 @@ export const listHomework = async (
                     studentCode: String(child.studentId ?? ""),
                     isSubmitted: Boolean(sub),
                     submittedAt: sub ? toIsoOrNull(sub.submittedAt) : null,
+                    evaluationStatus: sub
+                        ? normalizeEvaluationStatus(sub.evaluationStatus)
+                        : null,
+                    marks,
+                    maxMarks,
+                    percentage: computePercentage(marks, maxMarks),
+                    feedback:
+                        sub && typeof sub.feedback === "string"
+                            ? sub.feedback
+                            : null,
+                    evaluatedAt: sub ? toIsoOrNull(sub.evaluatedAt) : null,
                 };
             });
         }
@@ -869,7 +918,9 @@ export const submitHomework = async (
             homeworkId: homeworkObjectId,
             studentId: student._id,
             content: input.content,
+            evaluationStatus: "pending",
             submittedAt: now,
+            createdAt: now,
             updatedAt: now,
         });
 
@@ -879,7 +930,11 @@ export const submitHomework = async (
             submittedAt: now.toISOString(),
             updatedAt: now.toISOString(),
             marks: null,
+            maxMarks: null,
+            percentage: null,
             feedback: null,
+            evaluationStatus: "pending",
+            evaluatedAt: null,
         };
     } catch (error) {
         if (error instanceof MongoServerError && error.code === 11000) {
@@ -932,24 +987,40 @@ export const updateSubmission = async (
         throw new AppError("No existing submission found to update.", 404);
     }
 
+    if (existing.evaluationStatus === "evaluated") {
+        throw new AppError(
+            "Cannot update an already evaluated submission.",
+            400
+        );
+    }
+
     const now = new Date();
     await submissionsCol.updateOne(
         { _id: existing._id },
         {
             $set: {
                 content: input.content,
+                evaluationStatus: "pending",
                 updatedAt: now,
             },
         }
     );
+
+    const marks = typeof existing.marks === "number" ? existing.marks : null;
+    const maxMarks =
+        typeof existing.maxMarks === "number" ? existing.maxMarks : null;
 
     return {
         id: existing._id.toString(),
         content: input.content,
         submittedAt: toIsoOrNull(existing.submittedAt),
         updatedAt: now.toISOString(),
-        marks: typeof existing.marks === "number" ? existing.marks : null,
+        marks,
+        maxMarks,
+        percentage: computePercentage(marks, maxMarks),
         feedback: typeof existing.feedback === "string" ? existing.feedback : null,
+        evaluationStatus: "pending",
+        evaluatedAt: toIsoOrNull(existing.evaluatedAt),
     };
 };
 
@@ -1026,11 +1097,32 @@ export const getHomeworkSubmissions = async (
                     preserveNullAndEmptyArrays: true,
                 },
             },
+            {
+                $lookup: {
+                    from: COLLECTIONS.USERS,
+                    localField: "evaluatedBy",
+                    foreignField: "_id",
+                    pipeline: [{ $project: { _id: 1, name: 1 } }],
+                    as: "evaluatorUser",
+                },
+            },
+            {
+                $unwind: {
+                    path: "$evaluatorUser",
+                    preserveNullAndEmptyArrays: true,
+                },
+            },
             { $sort: { "studentDoc.rollNumber": 1, submittedAt: -1 } },
         ])
         .toArray();
 
-    return docs.map((doc) => ({
+    return docs.map((doc) => mapSubmissionDetailDoc(doc));
+};
+
+const mapSubmissionDetailDoc = (doc: Document): HomeworkSubmissionDetail => {
+    const marks = typeof doc.marks === "number" ? doc.marks : null;
+    const maxMarks = typeof doc.maxMarks === "number" ? doc.maxMarks : null;
+    return {
         id: doc._id.toString(),
         homeworkId: doc.homeworkId.toString(),
         studentId: doc.studentId.toString(),
@@ -1042,10 +1134,220 @@ export const getHomeworkSubmissions = async (
                 : 0,
         content: String(doc.content ?? ""),
         submittedAt: toIsoOrNull(doc.submittedAt),
+        createdAt: toIsoOrNull(doc.createdAt ?? doc.submittedAt),
         updatedAt: toIsoOrNull(doc.updatedAt),
-        marks: typeof doc.marks === "number" ? doc.marks : null,
+        marks,
+        maxMarks,
+        percentage: computePercentage(marks, maxMarks),
         feedback: typeof doc.feedback === "string" ? doc.feedback : null,
-    }));
+        evaluationStatus: normalizeEvaluationStatus(doc.evaluationStatus),
+        evaluatedBy:
+            doc.evaluatedBy instanceof ObjectId
+                ? doc.evaluatedBy.toString()
+                : null,
+        evaluatedByName:
+            typeof doc.evaluatorUser?.name === "string"
+                ? doc.evaluatorUser.name
+                : null,
+        evaluatedAt: toIsoOrNull(doc.evaluatedAt),
+    };
+};
+
+const verifySubmissionEvaluationAccess = async (
+    user: AuthenticatedUser,
+    submissionId: string
+): Promise<{ submission: Document; homework: Document }> => {
+    const submissionObjectId = toObjectId(submissionId, "submission ID");
+    const submission = await getCollection(
+        COLLECTIONS.HOMEWORK_SUBMISSIONS
+    ).findOne({ _id: submissionObjectId });
+
+    if (!submission) {
+        throw new AppError("Homework submission not found.", 404);
+    }
+
+    if (!(submission.homeworkId instanceof ObjectId)) {
+        throw new AppError("Invalid homework reference on submission.", 400);
+    }
+
+    const hw = await getCollection(COLLECTIONS.HOMEWORK).findOne({
+        _id: submission.homeworkId,
+    });
+    if (!hw) {
+        throw new AppError("Associated homework not found.", 404);
+    }
+
+    if (user.role === "teacher") {
+        const profile = await getTeacherProfileForUser(user.id);
+        if (!profile || !profile.isActive) {
+            throw new AppError(
+                "Active teacher profile is required to evaluate submissions.",
+                403
+            );
+        }
+
+        const isOwner =
+            hw.teacherId instanceof ObjectId &&
+            hw.teacherId.equals(profile._id);
+
+        if (!isOwner) {
+            throw new AppError(
+                "You do not have permission to evaluate submissions for this homework.",
+                403
+            );
+        }
+
+        await ensureTeacherAssignedToCombo(
+            profile._id,
+            hw.classId as ObjectId,
+            hw.sectionId as ObjectId,
+            hw.subjectId as ObjectId
+        );
+    }
+
+    return { submission, homework: hw };
+};
+
+const getSubmissionDetailById = async (
+    submissionObjectId: ObjectId
+): Promise<HomeworkSubmissionDetail> => {
+    const docs = await getCollection(COLLECTIONS.HOMEWORK_SUBMISSIONS)
+        .aggregate([
+            { $match: { _id: submissionObjectId } },
+            {
+                $lookup: {
+                    from: COLLECTIONS.STUDENTS,
+                    localField: "studentId",
+                    foreignField: "_id",
+                    as: "studentDoc",
+                },
+            },
+            {
+                $unwind: {
+                    path: "$studentDoc",
+                    preserveNullAndEmptyArrays: true,
+                },
+            },
+            {
+                $lookup: {
+                    from: COLLECTIONS.USERS,
+                    localField: "studentDoc.userId",
+                    foreignField: "_id",
+                    pipeline: [{ $project: { _id: 1, name: 1 } }],
+                    as: "studentUser",
+                },
+            },
+            {
+                $unwind: {
+                    path: "$studentUser",
+                    preserveNullAndEmptyArrays: true,
+                },
+            },
+            {
+                $lookup: {
+                    from: COLLECTIONS.USERS,
+                    localField: "evaluatedBy",
+                    foreignField: "_id",
+                    pipeline: [{ $project: { _id: 1, name: 1 } }],
+                    as: "evaluatorUser",
+                },
+            },
+            {
+                $unwind: {
+                    path: "$evaluatorUser",
+                    preserveNullAndEmptyArrays: true,
+                },
+            },
+        ])
+        .toArray();
+
+    if (docs.length === 0) {
+        throw new AppError("Homework submission not found.", 404);
+    }
+
+    return mapSubmissionDetailDoc(docs[0]);
+};
+
+export const evaluateSubmission = async (
+    user: AuthenticatedUser,
+    submissionId: string,
+    input: EvaluateSubmissionInput
+): Promise<HomeworkSubmissionDetail> => {
+    const { submission } = await verifySubmissionEvaluationAccess(
+        user,
+        submissionId
+    );
+    const evaluatorObjectId = toObjectId(user.id, "evaluatedBy");
+    const now = new Date();
+    const feedbackText = input.feedback?.trim() ?? "";
+
+    await getCollection(COLLECTIONS.HOMEWORK_SUBMISSIONS).updateOne(
+        { _id: submission._id },
+        {
+            $set: {
+                marks: input.marks,
+                maxMarks: input.maxMarks,
+                feedback: feedbackText,
+                evaluationStatus: "evaluated",
+                evaluatedBy: evaluatorObjectId,
+                evaluatedAt: now,
+                updatedAt: now,
+            },
+            $push: {
+                evaluationHistory: {
+                    action: "evaluated",
+                    marks: input.marks,
+                    maxMarks: input.maxMarks,
+                    feedback: feedbackText,
+                    evaluatedBy: evaluatorObjectId,
+                    evaluatedAt: now,
+                },
+            } as Document,
+        }
+    );
+
+    return getSubmissionDetailById(submission._id as ObjectId);
+};
+
+export const returnSubmission = async (
+    user: AuthenticatedUser,
+    submissionId: string,
+    input: ReturnSubmissionInput
+): Promise<HomeworkSubmissionDetail> => {
+    const { submission } = await verifySubmissionEvaluationAccess(
+        user,
+        submissionId
+    );
+    const evaluatorObjectId = toObjectId(user.id, "evaluatedBy");
+    const now = new Date();
+    const feedbackText = input.feedback.trim();
+
+    await getCollection(COLLECTIONS.HOMEWORK_SUBMISSIONS).updateOne(
+        { _id: submission._id },
+        {
+            $set: {
+                feedback: feedbackText,
+                evaluationStatus: "returned",
+                evaluatedBy: evaluatorObjectId,
+                evaluatedAt: now,
+                updatedAt: now,
+            },
+            $unset: {
+                marks: "",
+                maxMarks: "",
+            },
+            $push: {
+                evaluationHistory: {
+                    action: "returned",
+                    feedback: feedbackText,
+                    evaluatedBy: evaluatorObjectId,
+                    evaluatedAt: now,
+                },
+            } as Document,
+        }
+    );
+
+    return getSubmissionDetailById(submission._id as ObjectId);
 };
 
 export const getHomeworkFormOptions = async (

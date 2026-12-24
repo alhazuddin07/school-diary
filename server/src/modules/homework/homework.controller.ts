@@ -5,8 +5,11 @@ import AppError from "../../utils/app-error.js";
 import * as homeworkService from "./homework.service.js";
 import {
     createHomeworkSchema,
+    evaluateSubmissionSchema,
     homeworkObjectIdSchema,
     listHomeworkQuerySchema,
+    returnSubmissionSchema,
+    submissionObjectIdSchema,
     submitHomeworkSchema,
     updateHomeworkSchema,
 } from "./homework.validation.js";
@@ -246,6 +249,82 @@ export const getHomeworkSubmissions = async (
         res.status(200).json({
             success: true,
             data: submissions,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const evaluateSubmission = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        if (!req.user) {
+            return next(new AppError("Authentication required.", 401));
+        }
+
+        const parsedId = submissionObjectIdSchema.safeParse(
+            req.params.submissionId
+        );
+        if (!parsedId.success) {
+            return next(new AppError("Invalid submission ID format.", 400));
+        }
+
+        const parsedBody = evaluateSubmissionSchema.safeParse(req.body);
+        if (!parsedBody.success) {
+            return next(new AppError(formatZodError(parsedBody.error), 400));
+        }
+
+        const submission = await homeworkService.evaluateSubmission(
+            req.user,
+            parsedId.data,
+            parsedBody.data
+        );
+
+        res.status(200).json({
+            success: true,
+            message: "Submission evaluated successfully.",
+            data: submission,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const returnSubmission = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        if (!req.user) {
+            return next(new AppError("Authentication required.", 401));
+        }
+
+        const parsedId = submissionObjectIdSchema.safeParse(
+            req.params.submissionId
+        );
+        if (!parsedId.success) {
+            return next(new AppError("Invalid submission ID format.", 400));
+        }
+
+        const parsedBody = returnSubmissionSchema.safeParse(req.body);
+        if (!parsedBody.success) {
+            return next(new AppError(formatZodError(parsedBody.error), 400));
+        }
+
+        const submission = await homeworkService.returnSubmission(
+            req.user,
+            parsedId.data,
+            parsedBody.data
+        );
+
+        res.status(200).json({
+            success: true,
+            message: "Submission returned for revision.",
+            data: submission,
         });
     } catch (error) {
         next(error);

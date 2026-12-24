@@ -538,7 +538,11 @@ export default function HomeworkWorkspace() {
                                         )}
 
                                         {userRole === "student" &&
-                                            (!isSubmitted || !hw.isOverdue) && (
+                                            (!isSubmitted ||
+                                                (!hw.isOverdue &&
+                                                    hw.mySubmission
+                                                        ?.evaluationStatus !==
+                                                        "evaluated")) && (
                                                 <button
                                                     type="button"
                                                     onClick={() =>
@@ -547,9 +551,13 @@ export default function HomeworkWorkspace() {
                                                     className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
                                                 >
                                                     <Send className="h-3.5 w-3.5" />
-                                                    {isSubmitted
-                                                        ? "Update Submission"
-                                                        : "Submit Homework"}
+                                                    {hw.mySubmission
+                                                        ?.evaluationStatus ===
+                                                    "returned"
+                                                        ? "Resubmit Homework"
+                                                        : isSubmitted
+                                                          ? "Update Submission"
+                                                          : "Submit Homework"}
                                                 </button>
                                             )}
                                     </div>
@@ -561,41 +569,150 @@ export default function HomeworkWorkspace() {
 
                                 {userRole === "student" && hw.mySubmission && (
                                     <div className="mt-4 rounded-lg border border-emerald-100 bg-emerald-50/50 p-3 text-sm">
-                                        <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-                                            Your Submission
-                                            {hw.mySubmission.submittedAt &&
-                                                ` • ${new Date(
-                                                    hw.mySubmission.submittedAt
-                                                ).toLocaleDateString()}`}
-                                        </p>
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                                                Your Submission
+                                                {hw.mySubmission.submittedAt &&
+                                                    ` • ${new Date(
+                                                        hw.mySubmission
+                                                            .submittedAt
+                                                    ).toLocaleDateString()}`}
+                                            </p>
+                                            <span
+                                                className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                                                    hw.mySubmission
+                                                        .evaluationStatus ===
+                                                    "evaluated"
+                                                        ? "bg-emerald-100 text-emerald-800"
+                                                        : hw.mySubmission
+                                                                .evaluationStatus ===
+                                                            "returned"
+                                                          ? "bg-amber-100 text-amber-800"
+                                                          : "bg-gray-100 text-gray-700"
+                                                }`}
+                                            >
+                                                {hw.mySubmission
+                                                    .evaluationStatus ===
+                                                "evaluated"
+                                                    ? "Evaluated"
+                                                    : hw.mySubmission
+                                                            .evaluationStatus ===
+                                                        "returned"
+                                                      ? "Returned for Revision"
+                                                      : "Pending Evaluation"}
+                                            </span>
+                                        </div>
                                         <p className="mt-1 whitespace-pre-line text-gray-800">
                                             {hw.mySubmission.content}
                                         </p>
+                                        {(hw.mySubmission.evaluationStatus ===
+                                            "evaluated" ||
+                                            hw.mySubmission.evaluationStatus ===
+                                                "returned") && (
+                                            <div className="mt-2.5 border-t border-emerald-200/70 pt-2.5 text-xs text-gray-700">
+                                                {hw.mySubmission
+                                                    .evaluationStatus ===
+                                                    "evaluated" &&
+                                                    hw.mySubmission.marks !==
+                                                        null &&
+                                                    hw.mySubmission.maxMarks !==
+                                                        null && (
+                                                        <p className="font-semibold text-emerald-800">
+                                                            Marks:{" "}
+                                                            {
+                                                                hw.mySubmission
+                                                                    .marks
+                                                            }{" "}
+                                                            /{" "}
+                                                            {
+                                                                hw.mySubmission
+                                                                    .maxMarks
+                                                            }
+                                                            {hw.mySubmission
+                                                                .percentage !==
+                                                            null
+                                                                ? ` (${hw.mySubmission.percentage}%)`
+                                                                : ""}
+                                                        </p>
+                                                    )}
+                                                {hw.mySubmission.feedback && (
+                                                    <p className="mt-1 text-gray-700">
+                                                        Teacher Feedback:{" "}
+                                                        {
+                                                            hw.mySubmission
+                                                                .feedback
+                                                        }
+                                                    </p>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                 )}
 
                                 {userRole === "parent" &&
                                     hw.childSubmissions &&
                                     hw.childSubmissions.length > 0 && (
-                                        <div className="mt-4 flex flex-wrap gap-2 border-t border-gray-100 pt-3">
+                                        <div className="mt-4 space-y-2 border-t border-gray-100 pt-3">
                                             {hw.childSubmissions.map((cs) => (
-                                                <span
+                                                <div
                                                     key={cs.studentId}
-                                                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
-                                                        cs.isSubmitted
-                                                            ? "bg-emerald-50 text-emerald-700"
-                                                            : hw.isOverdue
-                                                              ? "bg-rose-50 text-rose-700"
-                                                              : "bg-amber-50 text-amber-700"
-                                                    }`}
+                                                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-xs"
                                                 >
-                                                    {cs.studentName}:{" "}
-                                                    {cs.isSubmitted
-                                                        ? "Submitted"
-                                                        : hw.isOverdue
-                                                          ? "Overdue"
-                                                          : "Pending"}
-                                                </span>
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className="font-semibold text-gray-900">
+                                                            {cs.studentName}
+                                                        </span>
+                                                        <span
+                                                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-medium ${
+                                                                cs.evaluationStatus ===
+                                                                "evaluated"
+                                                                    ? "bg-emerald-100 text-emerald-800"
+                                                                    : cs.evaluationStatus ===
+                                                                        "returned"
+                                                                      ? "bg-amber-100 text-amber-800"
+                                                                      : cs.isSubmitted
+                                                                        ? "bg-blue-50 text-blue-700"
+                                                                        : hw.isOverdue
+                                                                          ? "bg-rose-50 text-rose-700"
+                                                                          : "bg-amber-50 text-amber-700"
+                                                            }`}
+                                                        >
+                                                            {cs.evaluationStatus ===
+                                                            "evaluated"
+                                                                ? "Evaluated"
+                                                                : cs.evaluationStatus ===
+                                                                    "returned"
+                                                                  ? "Returned"
+                                                                  : cs.isSubmitted
+                                                                    ? "Submitted (Pending)"
+                                                                    : hw.isOverdue
+                                                                      ? "Overdue"
+                                                                      : "Pending"}
+                                                        </span>
+                                                        {cs.evaluationStatus ===
+                                                            "evaluated" &&
+                                                            cs.marks !== null &&
+                                                            cs.maxMarks !==
+                                                                null && (
+                                                                <span className="font-semibold text-emerald-700">
+                                                                    {cs.marks} /{" "}
+                                                                    {
+                                                                        cs.maxMarks
+                                                                    }
+                                                                    {cs.percentage !==
+                                                                    null
+                                                                        ? ` (${cs.percentage}%)`
+                                                                        : ""}
+                                                                </span>
+                                                            )}
+                                                    </div>
+                                                    {cs.feedback && (
+                                                        <span className="text-gray-600">
+                                                            Feedback:{" "}
+                                                            {cs.feedback}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             ))}
                                         </div>
                                     )}

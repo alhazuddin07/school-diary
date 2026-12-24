@@ -55,4 +55,16 @@ router.get(
     homeworkController.getHomeworkSubmissions
 );
 
+router.patch(
+    "/submissions/:submissionId/evaluate",
+    requireRole("admin", "teacher"),
+    homeworkController.evaluateSubmission
+);
+
+router.patch(
+    "/submissions/:submissionId/return",
+    requireRole("admin", "teacher"),
+    homeworkController.returnSubmission
+);
+
 export default router;
