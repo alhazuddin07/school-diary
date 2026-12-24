@@ -365,18 +365,26 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
     };
 };
 
-const createEmptyParentDashboard = (): ParentDashboardData => ({
+const createEmptyParentDashboard = (
+    hasProfile: boolean = true
+): ParentDashboardData => ({
     role: "parent",
+    hasProfile,
+    selectedStudentId: null,
+    inactiveLinkedCount: 0,
     linkedChildren: [],
     attendanceSummary: { ...EMPTY_ATTENDANCE },
     recentDiaryEntries: [],
     upcomingHomework: [],
 });
 
-const getParentDashboard = async (userId: string): Promise<ParentDashboardData> => {
+const getParentDashboard = async (
+    userId: string,
+    selectedStudentId?: string
+): Promise<ParentDashboardData> => {
     const userObjectId = toObjectId(userId);
     if (!userObjectId) {
-        return createEmptyParentDashboard();
+        return createEmptyParentDashboard(false);
     }
 
     // Derive the parent profile strictly from the authenticated user's ID
@@ -385,8 +393,12 @@ const getParentDashboard = async (userId: string): Promise<ParentDashboardData> 
         { projection: { _id: 1, isActive: 1 } }
     );
 
-    if (!parentProfile || parentProfile.isActive === false) {
-        return createEmptyParentDashboard();
+    if (!parentProfile) {
+        return createEmptyParentDashboard(false);
+    }
+
+    if (parentProfile.isActive === false) {
+        return createEmptyParentDashboard(true);
     }
 
     // Strictly query only children linked to this authenticated parent profile
@@ -396,24 +408,59 @@ const getParentDashboard = async (userId: string): Promise<ParentDashboardData> 
 
     const linkedStudentIds = uniqueObjectIds(parentLinks.map((link) => link.studentId));
     if (linkedStudentIds.length === 0) {
-        return createEmptyParentDashboard();
+        return createEmptyParentDashboard(true);
     }
 
     const students = await getCollection(COLLECTIONS.STUDENTS)
         .find({ _id: { $in: linkedStudentIds }, isActive: { $ne: false } })
         .toArray();
 
+    const inactiveLinkedCount = Math.max(0, linkedStudentIds.length - students.length);
+
     if (students.length === 0) {
-        return createEmptyParentDashboard();
+        return {
+            ...createEmptyParentDashboard(true),
+            inactiveLinkedCount,
+        };
     }
 
-    const activeStudentIds = students.map((s) => s._id);
+    const linkByStudentId = new Map<string, Document>();
+    for (const link of parentLinks) {
+        if (link.studentId instanceof ObjectId) {
+            linkByStudentId.set(link.studentId.toString(), link);
+        }
+    }
 
-    const childUserIds = uniqueObjectIds(students.map((s) => s.userId));
-    const classIds = uniqueObjectIds(students.map((s) => s.classId));
-    const sectionIds = uniqueObjectIds(students.map((s) => s.sectionId));
+    let targetStudents = students;
+    let resolvedSelectedStudentId: string | null = null;
 
-    const classSectionFilters = students
+    if (selectedStudentId) {
+        const selectedObjectId = toObjectId(selectedStudentId);
+        if (!selectedObjectId) {
+            throw new AppError("Invalid student ID format.", 400);
+        }
+
+        const matchedStudent = students.find((s) =>
+            s._id.equals(selectedObjectId)
+        );
+        if (!matchedStudent) {
+            throw new AppError(
+                "You do not have access to this student's dashboard data.",
+                403
+            );
+        }
+
+        targetStudents = [matchedStudent];
+        resolvedSelectedStudentId = matchedStudent._id.toString();
+    }
+
+    const targetStudentIds = targetStudents.map((s) => s._id);
+
+    const allChildUserIds = uniqueObjectIds(students.map((s) => s.userId));
+    const allClassIds = uniqueObjectIds(students.map((s) => s.classId));
+    const allSectionIds = uniqueObjectIds(students.map((s) => s.sectionId));
+
+    const classSectionFilters = targetStudents
         .filter((s) => s.classId && s.sectionId)
         .map((s) => ({ classId: s.classId, sectionId: s.sectionId }));
 
@@ -421,10 +468,10 @@ const getParentDashboard = async (userId: string): Promise<ParentDashboardData> 
 
     const [userMap, classMap, sectionMap, attendanceSummary, diaryDocs, homeworkDocs] =
         await Promise.all([
-            fetchNameMap(COLLECTIONS.USERS, childUserIds),
-            fetchNameMap(COLLECTIONS.CLASSES, classIds),
-            fetchNameMap(COLLECTIONS.SECTIONS, sectionIds),
-            buildAttendanceSummary({ studentId: { $in: activeStudentIds } }),
+            fetchNameMap(COLLECTIONS.USERS, allChildUserIds),
+            fetchNameMap(COLLECTIONS.CLASSES, allClassIds),
+            fetchNameMap(COLLECTIONS.SECTIONS, allSectionIds),
+            buildAttendanceSummary({ studentId: { $in: targetStudentIds } }),
             classSectionFilters.length > 0
                 ? getCollection(COLLECTIONS.DAILY_DIARIES)
                       .find({ $or: classSectionFilters })
@@ -444,28 +491,62 @@ const getParentDashboard = async (userId: string): Promise<ParentDashboardData> 
                 : Promise.resolve([]),
         ]);
 
-    const [recentDiaryEntries, upcomingHomework] = await Promise.all([
+    const homeworkIds = homeworkDocs.map((hw) => hw._id);
+    const submissions =
+        homeworkIds.length > 0
+            ? await getCollection(COLLECTIONS.HOMEWORK_SUBMISSIONS)
+                  .find(
+                      {
+                          homeworkId: { $in: homeworkIds },
+                          studentId: { $in: targetStudentIds },
+                      },
+                      { projection: { homeworkId: 1 } }
+                  )
+                  .toArray()
+            : [];
+    const submittedHomeworkIds = new Set(
+        submissions.map((sub) => sub.homeworkId?.toString()).filter(Boolean)
+    );
+
+    const [recentDiaryEntries, upcomingHomeworkBase] = await Promise.all([
         enrichDiaries(diaryDocs),
         enrichHomework(homeworkDocs),
     ]);
 
-    const linkedChildren = students.map((student) => ({
-        studentId: student._id.toString(),
-        studentCode: String(student.studentId ?? ""),
-        name: student.userId
-            ? userMap.get(student.userId.toString()) ?? "Student"
-            : "Student",
-        className: student.classId
-            ? classMap.get(student.classId.toString()) ?? null
-            : null,
-        sectionName: student.sectionId
-            ? sectionMap.get(student.sectionId.toString()) ?? null
-            : null,
-        rollNumber: typeof student.rollNumber === "number" ? student.rollNumber : 0,
+    const upcomingHomework = upcomingHomeworkBase.map((hw) => ({
+        ...hw,
+        isSubmitted: submittedHomeworkIds.has(hw.id),
     }));
+
+    const linkedChildren = students.map((student) => {
+        const link = linkByStudentId.get(student._id.toString());
+        return {
+            studentId: student._id.toString(),
+            studentCode: String(student.studentId ?? ""),
+            name: student.userId
+                ? userMap.get(student.userId.toString()) ?? "Student"
+                : "Student",
+            className: student.classId
+                ? classMap.get(student.classId.toString()) ?? null
+                : null,
+            sectionName: student.sectionId
+                ? sectionMap.get(student.sectionId.toString()) ?? null
+                : null,
+            rollNumber: typeof student.rollNumber === "number" ? student.rollNumber : 0,
+            relationship:
+                typeof link?.relationship === "string"
+                    ? link.relationship
+                    : undefined,
+            isPrimary: link?.isPrimary === true,
+            isEmergencyContact: link?.isEmergencyContact === true,
+        };
+    });
 
     return {
         role: "parent",
+        hasProfile: true,
+        selectedStudentId: resolvedSelectedStudentId,
+        inactiveLinkedCount,
         linkedChildren,
         attendanceSummary,
         recentDiaryEntries,
@@ -505,7 +586,8 @@ const getActivityCoordinatorDashboard =
     };
 
 export const getDashboardDataForUser = async (
-    user: AuthenticatedUser
+    user: AuthenticatedUser,
+    selectedStudentId?: string
 ): Promise<DashboardData> => {
     switch (user.role) {
         case "admin":
@@ -515,7 +597,7 @@ export const getDashboardDataForUser = async (
         case "student":
             return getStudentDashboard(user.id);
         case "parent":
-            return getParentDashboard(user.id);
+            return getParentDashboard(user.id, selectedStudentId);
         case "activityCoordinator":
             return getActivityCoordinatorDashboard();
         default:

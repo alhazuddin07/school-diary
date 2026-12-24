@@ -6,13 +6,19 @@ interface ApiResponse<T> {
     message?: string;
 }
 
-export const fetchDashboardData = async (): Promise<DashboardData> => {
+export const fetchDashboardData = async (
+    studentId?: string | null
+): Promise<DashboardData> => {
     const baseUrl = process.env.NEXT_PUBLIC_API_URL;
     if (!baseUrl) {
         throw new Error("API base URL is not configured.");
     }
 
-    const response = await fetch(`${baseUrl}/api/v1/dashboard`, {
+    const query = studentId
+        ? `?studentId=${encodeURIComponent(studentId)}`
+        : "";
+
+    const response = await fetch(`${baseUrl}/api/v1/dashboard${query}`, {
         method: "GET",
         credentials: "include",
         headers: {

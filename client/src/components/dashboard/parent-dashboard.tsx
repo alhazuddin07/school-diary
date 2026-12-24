@@ -12,91 +12,265 @@ import {
 
 interface ParentDashboardProps {
     data: ParentDashboardData;
+    selectedStudentId: string | null;
+    isSwitchingChild?: boolean;
+    onSelectStudent: (studentId: string | null) => void;
 }
 
-export default function ParentDashboard({ data }: ParentDashboardProps) {
+export default function ParentDashboard({
+    data,
+    selectedStudentId,
+    isSwitchingChild = false,
+    onSelectStudent,
+}: ParentDashboardProps) {
+    const selectedChild = selectedStudentId
+        ? data.linkedChildren.find(
+              (child) => child.studentId === selectedStudentId
+          ) ?? null
+        : null;
+
+    const attendanceRate =
+        data.attendanceSummary.total > 0
+            ? `${Math.round(
+                  ((data.attendanceSummary.present +
+                      data.attendanceSummary.late) /
+                      data.attendanceSummary.total) *
+                      100
+              )}%`
+            : "—";
+
+    const scopeLabel = selectedChild
+        ? selectedChild.name
+        : "your linked children";
+
     return (
         <div className="space-y-6">
-            <div>
-                <h2 className="text-2xl font-bold text-gray-900">
-                    Parent Dashboard
-                </h2>
-                <p className="mt-1 text-sm text-gray-600">
-                    Overview of your linked children&apos;s attendance, diary entries, and upcoming homework.
-                </p>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <h2 className="text-2xl font-bold text-gray-900">
+                        Parent Dashboard
+                    </h2>
+                    <p className="mt-1 text-sm text-gray-600">
+                        Overview of {scopeLabel}&apos;s attendance, diary entries, and upcoming homework.
+                    </p>
+                </div>
+
+                {data.linkedChildren.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => onSelectStudent(null)}
+                            disabled={isSwitchingChild}
+                            className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                                selectedStudentId === null
+                                    ? "bg-blue-600 text-white shadow-sm"
+                                    : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                            }`}
+                        >
+                            All Children ({data.linkedChildren.length})
+                        </button>
+                        {data.linkedChildren.map((child) => (
+                            <button
+                                key={child.studentId}
+                                type="button"
+                                onClick={() => onSelectStudent(child.studentId)}
+                                disabled={isSwitchingChild}
+                                className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                                    selectedStudentId === child.studentId
+                                        ? "bg-blue-600 text-white shadow-sm"
+                                        : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                                }`}
+                            >
+                                {child.name}
+                            </button>
+                        ))}
+                    </div>
+                )}
             </div>
+
+            {!data.hasProfile && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                    Your parent profile has not been set up yet. Please contact the school administrator to create your parent profile and link your children.
+                </div>
+            )}
+
+            {data.inactiveLinkedCount > 0 && (
+                <div className="rounded-xl border border-gray-200 bg-gray-100 p-4 text-xs text-gray-600">
+                    {data.inactiveLinkedCount} linked student record
+                    {data.inactiveLinkedCount > 1 ? "s are" : " is"} currently inactive or unavailable and excluded from this overview.
+                </div>
+            )}
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <StatCard
                     title="Linked Children"
                     value={data.linkedChildren.length}
+                    subtitle={
+                        selectedChild
+                            ? `Viewing ${selectedChild.name}`
+                            : "Active linked students"
+                    }
                     icon={<Users className="h-5 w-5" />}
                 />
                 <StatCard
                     title="Attendance Records"
                     value={data.attendanceSummary.total}
+                    subtitle={
+                        data.attendanceSummary.total > 0
+                            ? `${attendanceRate} attendance rate`
+                            : "No records yet"
+                    }
                     icon={<ClipboardCheck className="h-5 w-5" />}
                 />
                 <StatCard
                     title="Recent Diary Entries"
                     value={data.recentDiaryEntries.length}
+                    subtitle={selectedChild ? selectedChild.className ?? undefined : undefined}
                     icon={<FileText className="h-5 w-5" />}
                 />
                 <StatCard
                     title="Upcoming Homework"
                     value={data.upcomingHomework.length}
+                    subtitle="Due today or later"
                     icon={<BookOpen className="h-5 w-5" />}
                 />
             </div>
 
             <SectionCard
-                title="Linked Children"
-                description="Students linked to your parent account"
+                title="Children Overview"
+                description={
+                    data.linkedChildren.length > 1
+                        ? "Select a child to filter attendance, diary entries, and homework"
+                        : "Students linked to your parent account"
+                }
             >
                 {data.linkedChildren.length === 0 ? (
                     <EmptyState
                         title="No linked children"
-                        description="No students are currently linked to your account. Please contact the school administrator."
+                        description="No active students are currently linked to your account. Please contact the school administrator."
                     />
                 ) : (
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {data.linkedChildren.map((child) => (
-                            <div
-                                key={child.studentId}
-                                className="rounded-lg border border-gray-200 bg-gray-50 p-4"
-                            >
-                                <h4 className="font-semibold text-gray-900">
-                                    {child.name}
-                                </h4>
-                                <p className="mt-1 text-xs text-gray-500">
-                                    Student ID: {child.studentCode || "N/A"}
-                                </p>
-                                <p className="mt-1 text-xs text-gray-600">
-                                    {child.className ?? "Unassigned Class"}
-                                    {child.sectionName ? ` - ${child.sectionName}` : ""}
-                                    {child.rollNumber ? ` • Roll #${child.rollNumber}` : ""}
-                                </p>
-                            </div>
-                        ))}
+                        {data.linkedChildren.map((child) => {
+                            const isSelected =
+                                selectedStudentId === child.studentId;
+
+                            return (
+                                <div
+                                    key={child.studentId}
+                                    className={`rounded-xl border p-4 transition ${
+                                        isSelected
+                                            ? "border-blue-500 bg-blue-50/40 ring-2 ring-blue-100"
+                                            : "border-gray-200 bg-gray-50"
+                                    }`}
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div>
+                                            <h4 className="font-semibold text-gray-900">
+                                                {child.name}
+                                            </h4>
+                                            <p className="mt-0.5 text-xs text-gray-500">
+                                                Student ID:{" "}
+                                                {child.studentCode || "N/A"}
+                                            </p>
+                                        </div>
+                                        {child.relationship && (
+                                            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium capitalize text-blue-700">
+                                                {child.relationship}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <p className="mt-2 text-xs text-gray-600">
+                                        {child.className ?? "Unassigned Class"}
+                                        {child.sectionName
+                                            ? ` - ${child.sectionName}`
+                                            : ""}
+                                        {child.rollNumber
+                                            ? ` • Roll #${child.rollNumber}`
+                                            : ""}
+                                    </p>
+
+                                    {(child.isPrimary ||
+                                        child.isEmergencyContact) && (
+                                        <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                            {child.isPrimary && (
+                                                <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                                                    Primary Guardian
+                                                </span>
+                                            )}
+                                            {child.isEmergencyContact && (
+                                                <span className="rounded bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                                                    Emergency Contact
+                                                </span>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {data.linkedChildren.length > 1 && (
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                onSelectStudent(
+                                                    isSelected
+                                                        ? null
+                                                        : child.studentId
+                                                )
+                                            }
+                                            disabled={isSwitchingChild}
+                                            className={`mt-3 w-full rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                                                isSelected
+                                                    ? "bg-blue-600 text-white hover:bg-blue-700"
+                                                    : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                                            }`}
+                                        >
+                                            {isSelected
+                                                ? "Showing This Child (Click for All)"
+                                                : "View Child Details"}
+                                        </button>
+                                    )}
+                                </div>
+                            );
+                        })}
                     </div>
                 )}
             </SectionCard>
 
-            <AttendanceSummaryCard
-                title="Children's Attendance Summary"
-                description="Combined attendance summary across your linked children"
-                summary={data.attendanceSummary}
-            />
+            <div className={isSwitchingChild ? "opacity-60 transition" : ""}>
+                <div className="space-y-6">
+                    <AttendanceSummaryCard
+                        title={
+                            selectedChild
+                                ? `${selectedChild.name}'s Attendance Summary`
+                                : "Children's Attendance Summary"
+                        }
+                        description={
+                            selectedChild
+                                ? `Attendance record for ${selectedChild.name}`
+                                : "Combined attendance summary across your linked children"
+                        }
+                        summary={data.attendanceSummary}
+                    />
 
-            <div className="grid gap-6 lg:grid-cols-2">
-                <DiaryEntriesList
-                    entries={data.recentDiaryEntries}
-                    emptyDescription="No diary entries are available for your linked children."
-                />
-                <HomeworkList
-                    items={data.upcomingHomework}
-                    emptyDescription="No upcoming homework is due for your linked children."
-                />
+                    <div className="grid gap-6 lg:grid-cols-2">
+                        <DiaryEntriesList
+                            entries={data.recentDiaryEntries}
+                            emptyDescription={
+                                selectedChild
+                                    ? `No diary entries are available for ${selectedChild.name}.`
+                                    : "No diary entries are available for your linked children."
+                            }
+                        />
+                        <HomeworkList
+                            items={data.upcomingHomework}
+                            emptyDescription={
+                                selectedChild
+                                    ? `No upcoming homework is due for ${selectedChild.name}.`
+                                    : "No upcoming homework is due for your linked children."
+                            }
+                        />
+                    </div>
+                </div>
             </div>
         </div>
     );

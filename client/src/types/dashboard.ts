@@ -57,6 +57,7 @@ export interface HomeworkItem {
     className: string | null;
     sectionName: string | null;
     subjectName: string | null;
+    isSubmitted?: boolean;
 }
 
 export interface ExamItem {
@@ -88,6 +89,9 @@ export interface LinkedChildItem {
     className: string | null;
     sectionName: string | null;
     rollNumber: number;
+    relationship?: string;
+    isPrimary?: boolean;
+    isEmergencyContact?: boolean;
 }
 
 export interface AdminDashboardData {
@@ -118,6 +122,9 @@ export interface StudentDashboardData {
 
 export interface ParentDashboardData {
     role: "parent";
+    hasProfile: boolean;
+    selectedStudentId: string | null;
+    inactiveLinkedCount: number;
     linkedChildren: LinkedChildItem[];
     attendanceSummary: AttendanceSummary;
     recentDiaryEntries: DiaryEntryItem[];

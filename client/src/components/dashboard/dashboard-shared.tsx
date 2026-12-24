@@ -115,9 +115,25 @@ export function AttendanceSummaryCard({
                             </div>
                         ))}
                     </div>
-                    <p className="text-xs text-gray-500">
-                        Total records: <span className="font-semibold text-gray-700">{summary.total}</span>
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
+                        <p>
+                            Total records:{" "}
+                            <span className="font-semibold text-gray-700">
+                                {summary.total}
+                            </span>
+                        </p>
+                        <p>
+                            Attendance rate:{" "}
+                            <span className="font-semibold text-emerald-700">
+                                {Math.round(
+                                    ((summary.present + summary.late) /
+                                        summary.total) *
+                                        100
+                                )}
+                                %
+                            </span>
+                        </p>
+                    </div>
                 </div>
             )}
         </SectionCard>
@@ -207,9 +223,24 @@ export function HomeworkList({
                                 <h4 className="font-medium text-gray-900">
                                     {hw.title}
                                 </h4>
-                                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
-                                    Due {formatDisplayDate(hw.dueDate)}
-                                </span>
+                                <div className="flex items-center gap-1.5">
+                                    {hw.isSubmitted !== undefined && (
+                                        <span
+                                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                                                hw.isSubmitted
+                                                    ? "bg-emerald-50 text-emerald-700"
+                                                    : "bg-amber-50 text-amber-700"
+                                            }`}
+                                        >
+                                            {hw.isSubmitted
+                                                ? "Submitted"
+                                                : "Pending"}
+                                        </span>
+                                    )}
+                                    <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                                        Due {formatDisplayDate(hw.dueDate)}
+                                    </span>
+                                </div>
                             </div>
                             <p className="mt-1 line-clamp-2 text-sm text-gray-600">
                                 {hw.description}

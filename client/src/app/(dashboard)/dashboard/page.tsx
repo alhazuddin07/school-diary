@@ -15,7 +15,9 @@ export default function DashboardPage() {
     const { data: session, isPending } = authClient.useSession();
 
     const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
-    const [isLoadingData, setIsLoadingData] = useState(false);
+    const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+    const [isLoadingData, setIsLoadingData] = useState(true);
+    const [isSwitchingChild, setIsSwitchingChild] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     useEffect(() => {
@@ -25,15 +27,14 @@ export default function DashboardPage() {
 
         let isCancelled = false;
 
-        const loadDashboard = async () => {
-            try {
-                setIsLoadingData(true);
-                setErrorMessage(null);
-                const data = await fetchDashboardData();
+        fetchDashboardData(selectedStudentId)
+            .then((data) => {
                 if (!isCancelled) {
                     setDashboardData(data);
+                    setErrorMessage(null);
                 }
-            } catch (error) {
+            })
+            .catch((error) => {
                 if (!isCancelled) {
                     setErrorMessage(
                         error instanceof Error
@@ -41,19 +42,23 @@ export default function DashboardPage() {
                             : "Unable to load dashboard."
                     );
                 }
-            } finally {
+            })
+            .finally(() => {
                 if (!isCancelled) {
                     setIsLoadingData(false);
+                    setIsSwitchingChild(false);
                 }
-            }
-        };
-
-        void loadDashboard();
+            });
 
         return () => {
             isCancelled = true;
         };
-    }, [isPending, session]);
+    }, [isPending, session, selectedStudentId]);
+
+    const handleSelectStudent = (studentId: string | null) => {
+        setIsSwitchingChild(true);
+        setSelectedStudentId(studentId);
+    };
 
     const sessionRole = isUserRole(session?.user.role) ? session.user.role : null;
 
@@ -85,7 +90,14 @@ export default function DashboardPage() {
         case "student":
             return <StudentDashboard data={dashboardData} />;
         case "parent":
-            return <ParentDashboard data={dashboardData} />;
+            return (
+                <ParentDashboard
+                    data={dashboardData}
+                    selectedStudentId={selectedStudentId}
+                    isSwitchingChild={isSwitchingChild}
+                    onSelectStudent={handleSelectStudent}
+                />
+            );
         case "activityCoordinator":
             return <ActivityCoordinatorDashboard data={dashboardData} />;
         default:

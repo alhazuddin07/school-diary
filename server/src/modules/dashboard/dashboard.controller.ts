@@ -13,7 +13,13 @@ export const getDashboard = async (
             return next(new AppError("Authentication required.", 401));
         }
 
-        const data = await getDashboardDataForUser(req.user);
+        const studentIdParam =
+            typeof req.query.studentId === "string" &&
+            req.query.studentId.trim().length > 0
+                ? req.query.studentId.trim()
+                : undefined;
+
+        const data = await getDashboardDataForUser(req.user, studentIdParam);
 
         res.status(200).json({
             success: true,
