@@ -97,6 +97,14 @@ export const createDatabaseIndexes = async (): Promise<void> => {
         await db.collection(COLLECTIONS.ATTENDANCE).createIndexes([
             { key: { studentId: 1, date: -1 } },
             { key: { classId: 1, date: -1 } },
+            { key: { classId: 1, sectionId: 1, date: -1 } },
+            {
+                key: { studentId: 1, dateKey: 1 },
+                unique: true,
+                partialFilterExpression: {
+                    dateKey: { $type: "string" },
+                },
+            },
         ]);
 
         // Leave applications

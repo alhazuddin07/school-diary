@@ -177,9 +177,13 @@ const schemas: Record<string, Document> = {
             sectionId: objectId,
             markedBy: objectId,
             date,
+            dateKey: string,
             status: {
                 enum: ["present", "absent", "late", "excused"],
             },
+            remarks: string,
+            createdAt: date,
+            updatedAt: date,
         },
     },
 

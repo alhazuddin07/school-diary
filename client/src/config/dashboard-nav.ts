@@ -64,6 +64,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             description: "Assign teachers to classes, sections, and subjects.",
         },
         {
+            label: "Attendance",
+            href: "/dashboard/attendance",
+            icon: "ClipboardCheck",
+            description: "Mark and review school-wide student attendance.",
+        },
+        {
             label: "Reports",
             href: "/dashboard/reports",
             icon: "BarChart3",

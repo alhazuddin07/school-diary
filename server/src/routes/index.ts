@@ -1,6 +1,7 @@
 
 import { Router } from "express";
 
+import attendanceRouter from "../modules/attendance/attendance.route.js";
 import classesRouter from "../modules/classes/classes.route.js";
 import dashboardRouter from "../modules/dashboard/dashboard.route.js";
 import parentStudentLinksRouter from "../modules/parent-student-links/parent-student-links.route.js";
@@ -40,6 +41,9 @@ v1Router.use("/teacher-assignments", teacherAssignmentsRouter);
 // Parent & Parent-Student Link management (admin)
 v1Router.use("/parents", parentsRouter);
 v1Router.use("/parent-student-links", parentStudentLinksRouter);
+
+// Attendance management
+v1Router.use("/attendance", attendanceRouter);
 
 // Mount versioned routes
 router.use("/v1", v1Router);
