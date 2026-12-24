@@ -91,8 +91,11 @@ const schemas: Record<string, Document> = {
         required: ["name", "code"],
         properties: {
             name: string,
+            normalizedName: string,
             code: string,
             isActive: boolean,
+            createdAt: date,
+            updatedAt: date,
         },
     },
 

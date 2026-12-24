@@ -1,0 +1,275 @@
+import { ObjectId, type Document, type Filter } from "mongodb";
+
+import { COLLECTIONS } from "../../config/collections.js";
+import { getCollection } from "../../config/database.js";
+import AppError from "../../utils/app-error.js";
+import type {
+    PaginatedSubjectsResult,
+    SubjectItem,
+} from "./subjects.types.js";
+import type {
+    CreateSubjectInput,
+    ListSubjectsQuery,
+    UpdateSubjectInput,
+    UpdateSubjectStatusInput,
+} from "./subjects.validation.js";
+
+const normalizeName = (name: string): string => {
+    return name.trim().replace(/\s+/g, " ").toLowerCase();
+};
+
+const escapeRegex = (value: string): string => {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+};
+
+const toObjectId = (id: string): ObjectId => {
+    if (!ObjectId.isValid(id)) {
+        throw new AppError("Invalid subject ID format.", 400);
+    }
+    return new ObjectId(id);
+};
+
+const toIsoOrNull = (value: unknown): string | null => {
+    if (value instanceof Date) {
+        return value.toISOString();
+    }
+    if (typeof value === "string") {
+        return value;
+    }
+    return null;
+};
+
+const mapSubjectDoc = (doc: Document): SubjectItem => ({
+    id: doc._id.toString(),
+    name: String(doc.name ?? ""),
+    code: String(doc.code ?? ""),
+    isActive: doc.isActive !== false,
+    assignmentCount:
+        typeof doc.assignmentCount === "number" ? doc.assignmentCount : 0,
+    createdAt: toIsoOrNull(doc.createdAt),
+    updatedAt: toIsoOrNull(doc.updatedAt),
+});
+
+const buildSubjectCountsStages = (): Document[] => [
+    {
+        $lookup: {
+            from: COLLECTIONS.TEACHER_ASSIGNMENTS,
+            localField: "_id",
+            foreignField: "subjectId",
+            pipeline: [{ $project: { _id: 1 } }],
+            as: "assignmentsList",
+        },
+    },
+    {
+        $addFields: {
+            assignmentCount: { $size: "$assignmentsList" },
+        },
+    },
+    {
+        $project: {
+            assignmentsList: 0,
+        },
+    },
+];
+
+const ensureUniqueSubject = async (
+    name: string,
+    code: string,
+    excludeId?: ObjectId
+): Promise<void> => {
+    const subjectsCol = getCollection(COLLECTIONS.SUBJECTS);
+    const normalized = normalizeName(name);
+
+    const nameFilter: Filter<Document> = {
+        $or: [
+            { normalizedName: normalized },
+            { name: { $regex: `^${escapeRegex(name)}$`, $options: "i" } },
+        ],
+    };
+    if (excludeId) {
+        nameFilter._id = { $ne: excludeId };
+    }
+
+    const existingName = await subjectsCol.findOne(nameFilter, {
+        projection: { _id: 1 },
+    });
+    if (existingName) {
+        throw new AppError("A subject with this name already exists.", 409);
+    }
+
+    const codeFilter: Filter<Document> = {
+        code: { $regex: `^${escapeRegex(code)}$`, $options: "i" },
+    };
+    if (excludeId) {
+        codeFilter._id = { $ne: excludeId };
+    }
+
+    const existingCode = await subjectsCol.findOne(codeFilter, {
+        projection: { _id: 1 },
+    });
+    if (existingCode) {
+        throw new AppError("A subject with this code already exists.", 409);
+    }
+};
+
+export const getSubjectById = async (id: string): Promise<SubjectItem> => {
+    const subjectObjectId = toObjectId(id);
+
+    const docs = await getCollection(COLLECTIONS.SUBJECTS)
+        .aggregate([
+            { $match: { _id: subjectObjectId } },
+            ...buildSubjectCountsStages(),
+        ])
+        .toArray();
+
+    if (docs.length === 0) {
+        throw new AppError("Subject not found.", 404);
+    }
+
+    return mapSubjectDoc(docs[0]);
+};
+
+export const createSubject = async (
+    input: CreateSubjectInput
+): Promise<SubjectItem> => {
+    const cleanName = input.name.trim().replace(/\s+/g, " ");
+    const cleanCode = input.code.trim().toUpperCase();
+
+    await ensureUniqueSubject(cleanName, cleanCode);
+
+    const now = new Date();
+    const result = await getCollection(COLLECTIONS.SUBJECTS).insertOne({
+        name: cleanName,
+        normalizedName: normalizeName(cleanName),
+        code: cleanCode,
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+    });
+
+    return getSubjectById(result.insertedId.toString());
+};
+
+export const listSubjects = async (
+    query: ListSubjectsQuery
+): Promise<PaginatedSubjectsResult> => {
+    const matchFilter: Filter<Document> = {};
+
+    if (query.status === "active") {
+        matchFilter.isActive = { $ne: false };
+    } else if (query.status === "inactive") {
+        matchFilter.isActive = false;
+    }
+
+    if (query.search) {
+        const regex = { $regex: escapeRegex(query.search), $options: "i" };
+        matchFilter.$or = [{ name: regex }, { code: regex }];
+    }
+
+    const sortDirection = query.sortOrder === "asc" ? 1 : -1;
+    const skip = (query.page - 1) * query.limit;
+
+    const [aggregateResult] = await getCollection(COLLECTIONS.SUBJECTS)
+        .aggregate<{
+            metadata: { total: number }[];
+            items: Document[];
+        }>([
+            { $match: matchFilter },
+            {
+                $sort: {
+                    [query.sortBy]: sortDirection,
+                    _id: sortDirection,
+                },
+            },
+            {
+                $facet: {
+                    metadata: [{ $count: "total" }],
+                    items: [
+                        { $skip: skip },
+                        { $limit: query.limit },
+                        ...buildSubjectCountsStages(),
+                    ],
+                },
+            },
+        ])
+        .toArray();
+
+    const total = aggregateResult?.metadata[0]?.total ?? 0;
+    const totalPages = total === 0 ? 1 : Math.ceil(total / query.limit);
+
+    return {
+        subjects: (aggregateResult?.items ?? []).map(mapSubjectDoc),
+        pagination: {
+            page: query.page,
+            limit: query.limit,
+            total,
+            totalPages,
+        },
+    };
+};
+
+export const updateSubject = async (
+    id: string,
+    input: UpdateSubjectInput
+): Promise<SubjectItem> => {
+    const subjectObjectId = toObjectId(id);
+    const subjectsCol = getCollection(COLLECTIONS.SUBJECTS);
+
+    const existing = await subjectsCol.findOne({ _id: subjectObjectId });
+    if (!existing) {
+        throw new AppError("Subject not found.", 404);
+    }
+
+    const nextName =
+        input.name !== undefined
+            ? input.name.trim().replace(/\s+/g, " ")
+            : String(existing.name ?? "");
+    const nextCode =
+        input.code !== undefined
+            ? input.code.trim().toUpperCase()
+            : String(existing.code ?? "");
+
+    await ensureUniqueSubject(nextName, nextCode, subjectObjectId);
+
+    const updateFields: Document = {
+        updatedAt: new Date(),
+    };
+
+    if (input.name !== undefined) {
+        updateFields.name = nextName;
+        updateFields.normalizedName = normalizeName(nextName);
+    }
+    if (input.code !== undefined) {
+        updateFields.code = nextCode;
+    }
+
+    await subjectsCol.updateOne(
+        { _id: subjectObjectId },
+        { $set: updateFields }
+    );
+
+    return getSubjectById(id);
+};
+
+export const updateSubjectStatus = async (
+    id: string,
+    input: UpdateSubjectStatusInput
+): Promise<SubjectItem> => {
+    const subjectObjectId = toObjectId(id);
+
+    const result = await getCollection(COLLECTIONS.SUBJECTS).updateOne(
+        { _id: subjectObjectId },
+        {
+            $set: {
+                isActive: input.isActive,
+                updatedAt: new Date(),
+            },
+        }
+    );
+
+    if (result.matchedCount === 0) {
+        throw new AppError("Subject not found.", 404);
+    }
+
+    return getSubjectById(id);
+};

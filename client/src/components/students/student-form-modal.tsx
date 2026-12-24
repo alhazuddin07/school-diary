@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 
 import { createStudent, updateStudent } from "@/lib/students-api";
@@ -15,63 +15,62 @@ interface StudentFormModalProps {
     onSuccess: (message: string) => void;
 }
 
+interface StudentFormContentProps {
+    mode: "create" | "edit";
+    options: StudentFormOptions;
+    initialStudent?: StudentItem | null;
+    onClose: () => void;
+    onSuccess: (message: string) => void;
+}
+
 const toDateInputValue = (iso: string | null): string => {
     if (!iso) return "";
     return iso.slice(0, 10);
 };
 
-export default function StudentFormModal({
-    isOpen,
+function StudentFormContent({
     mode,
     options,
     initialStudent,
     onClose,
     onSuccess,
-}: StudentFormModalProps) {
-    const [userId, setUserId] = useState("");
-    const [studentId, setStudentId] = useState("");
-    const [classId, setClassId] = useState("");
-    const [sectionId, setSectionId] = useState("");
-    const [rollNumber, setRollNumber] = useState("");
-    const [dateOfBirth, setDateOfBirth] = useState("");
-    const [gender, setGender] = useState("");
-    const [address, setAddress] = useState("");
-    const [admissionDate, setAdmissionDate] = useState("");
+}: StudentFormContentProps) {
+    const isEdit = mode === "edit" && Boolean(initialStudent);
+
+    const [userId, setUserId] = useState(
+        isEdit && initialStudent ? initialStudent.userId : ""
+    );
+    const [studentId, setStudentId] = useState(
+        isEdit && initialStudent ? initialStudent.studentId : ""
+    );
+    const [classId, setClassId] = useState(
+        isEdit && initialStudent ? initialStudent.classId : ""
+    );
+    const [sectionId, setSectionId] = useState(
+        isEdit && initialStudent ? initialStudent.sectionId : ""
+    );
+    const [rollNumber, setRollNumber] = useState(
+        isEdit && initialStudent ? String(initialStudent.rollNumber) : ""
+    );
+    const [dateOfBirth, setDateOfBirth] = useState(
+        isEdit && initialStudent
+            ? toDateInputValue(initialStudent.dateOfBirth)
+            : ""
+    );
+    const [gender, setGender] = useState(
+        isEdit && initialStudent ? (initialStudent.gender ?? "") : ""
+    );
+    const [address, setAddress] = useState(
+        isEdit && initialStudent ? (initialStudent.address ?? "") : ""
+    );
+    const [admissionDate, setAdmissionDate] = useState(
+        isEdit && initialStudent
+            ? toDateInputValue(initialStudent.admissionDate)
+            : ""
+    );
 
     const [formError, setFormError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
-
-    useEffect(() => {
-        if (!isOpen) return;
-
-        setFormError(null);
-
-        if (mode === "edit" && initialStudent) {
-            setUserId(initialStudent.userId);
-            setStudentId(initialStudent.studentId);
-            setClassId(initialStudent.classId);
-            setSectionId(initialStudent.sectionId);
-            setRollNumber(String(initialStudent.rollNumber));
-            setDateOfBirth(toDateInputValue(initialStudent.dateOfBirth));
-            setGender(initialStudent.gender ?? "");
-            setAddress(initialStudent.address ?? "");
-            setAdmissionDate(toDateInputValue(initialStudent.admissionDate));
-        } else {
-            setUserId("");
-            setStudentId("");
-            setClassId("");
-            setSectionId("");
-            setRollNumber("");
-            setDateOfBirth("");
-            setGender("");
-            setAddress("");
-            setAdmissionDate("");
-        }
-    }, [isOpen, mode, initialStudent]);
-
-    if (!isOpen) {
-        return null;
-    }
 
     const selectableClasses = options.classes.filter(
         (cls) =>
@@ -175,7 +174,9 @@ export default function StudentFormModal({
                 <div className="flex items-center justify-between border-b border-gray-200 pb-4">
                     <div>
                         <h2 className="text-lg font-bold text-gray-900">
-                            {mode === "create" ? "Add Student Profile" : "Edit Student Profile"}
+                            {mode === "create"
+                                ? "Add Student Profile"
+                                : "Edit Student Profile"}
                         </h2>
                         <p className="text-xs text-gray-500">
                             {mode === "create"
@@ -326,7 +327,9 @@ export default function StudentFormModal({
                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-100"
                             >
                                 <option value="">
-                                    {classId ? "Select section..." : "Select a class first"}
+                                    {classId
+                                        ? "Select section..."
+                                        : "Select a class first"}
                                 </option>
                                 {availableSections.map((sec) => (
                                     <option key={sec.id} value={sec.id}>
@@ -386,7 +389,9 @@ export default function StudentFormModal({
                                 id="student-admission-date"
                                 type="date"
                                 value={admissionDate}
-                                onChange={(e) => setAdmissionDate(e.target.value)}
+                                onChange={(e) =>
+                                    setAdmissionDate(e.target.value)
+                                }
                                 className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                             />
                         </div>
@@ -432,5 +437,29 @@ export default function StudentFormModal({
                 </form>
             </div>
         </div>
+    );
+}
+
+export default function StudentFormModal({
+    isOpen,
+    mode,
+    options,
+    initialStudent,
+    onClose,
+    onSuccess,
+}: StudentFormModalProps) {
+    if (!isOpen) {
+        return null;
+    }
+
+    return (
+        <StudentFormContent
+            key={`${mode}-${initialStudent?.id ?? "new"}`}
+            mode={mode}
+            options={options}
+            initialStudent={initialStudent}
+            onClose={onClose}
+            onSuccess={onSuccess}
+        />
     );
 }

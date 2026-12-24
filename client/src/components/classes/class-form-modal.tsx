@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 
 import { createClass, updateClass } from "@/lib/classes-api";
@@ -14,34 +14,29 @@ interface ClassFormModalProps {
     onSuccess: (message: string) => void;
 }
 
-export default function ClassFormModal({
-    isOpen,
+interface ClassFormContentProps {
+    mode: "create" | "edit";
+    initialClass?: ClassItem | null;
+    onClose: () => void;
+    onSuccess: (message: string) => void;
+}
+
+function ClassFormContent({
     mode,
     initialClass,
     onClose,
     onSuccess,
-}: ClassFormModalProps) {
-    const [name, setName] = useState("");
-    const [academicYear, setAcademicYear] = useState("");
+}: ClassFormContentProps) {
+    const [name, setName] = useState(
+        mode === "edit" && initialClass ? initialClass.name : ""
+    );
+    const [academicYear, setAcademicYear] = useState(
+        mode === "edit" && initialClass
+            ? initialClass.academicYear
+            : String(new Date().getFullYear())
+    );
     const [formError, setFormError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
-
-    useEffect(() => {
-        if (!isOpen) return;
-
-        setFormError(null);
-        if (mode === "edit" && initialClass) {
-            setName(initialClass.name);
-            setAcademicYear(initialClass.academicYear);
-        } else {
-            setName("");
-            setAcademicYear(String(new Date().getFullYear()));
-        }
-    }, [isOpen, mode, initialClass]);
-
-    if (!isOpen) {
-        return null;
-    }
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -173,5 +168,27 @@ export default function ClassFormModal({
                 </form>
             </div>
         </div>
+    );
+}
+
+export default function ClassFormModal({
+    isOpen,
+    mode,
+    initialClass,
+    onClose,
+    onSuccess,
+}: ClassFormModalProps) {
+    if (!isOpen) {
+        return null;
+    }
+
+    return (
+        <ClassFormContent
+            key={`${mode}-${initialClass?.id ?? "new"}`}
+            mode={mode}
+            initialClass={initialClass}
+            onClose={onClose}
+            onSuccess={onSuccess}
+        />
     );
 }

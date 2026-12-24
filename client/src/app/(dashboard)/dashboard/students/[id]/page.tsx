@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Pencil, Power } from "lucide-react";
@@ -41,36 +41,48 @@ export default function StudentDetailPage() {
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [isStatusOpen, setIsStatusOpen] = useState(false);
 
-    const loadDetails = useCallback(async () => {
-        if (!studentId) return;
-
-        try {
-            setIsLoading(true);
-            setErrorMessage(null);
-            const [studentData, formOptions] = await Promise.all([
-                fetchStudentById(studentId),
-                fetchStudentFormOptions(),
-            ]);
-            setStudent(studentData);
-            setOptions(formOptions);
-        } catch (error) {
-            setErrorMessage(
-                error instanceof Error
-                    ? error.message
-                    : "Failed to load student details."
-            );
-        } finally {
-            setIsLoading(false);
-        }
-    }, [studentId]);
+    const [refreshKey, setRefreshKey] = useState(0);
 
     useEffect(() => {
-        void loadDetails();
-    }, [loadDetails]);
+        if (!studentId) return;
+
+        let isCancelled = false;
+
+        Promise.all([
+            fetchStudentById(studentId),
+            fetchStudentFormOptions(),
+        ])
+            .then(([studentData, formOptions]) => {
+                if (!isCancelled) {
+                    setStudent(studentData);
+                    setOptions(formOptions);
+                    setErrorMessage(null);
+                }
+            })
+            .catch((error) => {
+                if (!isCancelled) {
+                    setErrorMessage(
+                        error instanceof Error
+                            ? error.message
+                            : "Failed to load student details."
+                    );
+                }
+            })
+            .finally(() => {
+                if (!isCancelled) {
+                    setIsLoading(false);
+                }
+            });
+
+        return () => {
+            isCancelled = true;
+        };
+    }, [studentId, refreshKey]);
 
     const handleSuccess = (message: string) => {
         setSuccessMessage(message);
-        void loadDetails();
+        setIsLoading(true);
+        setRefreshKey((k) => k + 1);
     };
 
     if (isLoading) {

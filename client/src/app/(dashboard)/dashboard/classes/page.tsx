@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
     ChevronLeft,
     ChevronRight,
@@ -47,39 +47,51 @@ export default function ClassesPage() {
     const [editingClass, setEditingClass] = useState<ClassItem | null>(null);
     const [statusTarget, setStatusTarget] = useState<ClassItem | null>(null);
 
-    const loadClasses = useCallback(async () => {
-        try {
-            setIsLoading(true);
-            setErrorMessage(null);
-
-            const result = await fetchClasses({
-                search: appliedSearch || undefined,
-                academicYear: academicYearFilter || undefined,
-                status: statusFilter,
-                page,
-                limit: 10,
-                sortBy,
-                sortOrder,
-            });
-
-            setClasses(result.classes);
-            setAcademicYears(result.academicYears);
-            setPagination(result.pagination);
-        } catch (error) {
-            setErrorMessage(
-                error instanceof Error ? error.message : "Failed to load classes."
-            );
-        } finally {
-            setIsLoading(false);
-        }
-    }, [appliedSearch, academicYearFilter, statusFilter, page, sortBy, sortOrder]);
+    const [refreshKey, setRefreshKey] = useState(0);
 
     useEffect(() => {
-        void loadClasses();
-    }, [loadClasses]);
+        let isCancelled = false;
+
+        fetchClasses({
+            search: appliedSearch || undefined,
+            academicYear: academicYearFilter || undefined,
+            status: statusFilter,
+            page,
+            limit: 10,
+            sortBy,
+            sortOrder,
+        })
+            .then((result) => {
+                if (!isCancelled) {
+                    setClasses(result.classes);
+                    setAcademicYears(result.academicYears);
+                    setPagination(result.pagination);
+                    setErrorMessage(null);
+                }
+            })
+            .catch((error) => {
+                if (!isCancelled) {
+                    setErrorMessage(
+                        error instanceof Error
+                            ? error.message
+                            : "Failed to load classes."
+                    );
+                }
+            })
+            .finally(() => {
+                if (!isCancelled) {
+                    setIsLoading(false);
+                }
+            });
+
+        return () => {
+            isCancelled = true;
+        };
+    }, [appliedSearch, academicYearFilter, statusFilter, page, sortBy, sortOrder, refreshKey]);
 
     const handleSearchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        setIsLoading(true);
         setPage(1);
         setAppliedSearch(searchInput.trim());
     };
@@ -98,7 +110,8 @@ export default function ClassesPage() {
 
     const handleMutationSuccess = (message: string) => {
         setSuccessMessage(message);
-        void loadClasses();
+        setIsLoading(true);
+        setRefreshKey((k) => k + 1);
     };
 
     return (

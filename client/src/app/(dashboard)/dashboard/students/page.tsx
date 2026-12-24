@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
     ChevronLeft,
@@ -60,55 +60,71 @@ export default function StudentsPage() {
     const [editingStudent, setEditingStudent] = useState<StudentItem | null>(null);
     const [statusTarget, setStatusTarget] = useState<StudentItem | null>(null);
 
-    const loadOptions = useCallback(async () => {
-        try {
-            const formOptions = await fetchStudentFormOptions();
-            setOptions(formOptions);
-        } catch (error) {
-            setErrorMessage(
-                error instanceof Error
-                    ? error.message
-                    : "Failed to load classes and sections."
-            );
-        }
-    }, []);
+    const [refreshKey, setRefreshKey] = useState(0);
 
-    const loadStudents = useCallback(async () => {
-        try {
-            setIsLoading(true);
-            setErrorMessage(null);
+    useEffect(() => {
+        let isCancelled = false;
 
-            const result = await fetchStudents({
-                search: appliedSearch || undefined,
-                classId: classId || undefined,
-                sectionId: sectionId || undefined,
-                status: statusFilter,
-                page,
-                limit: 10,
-                sortBy,
-                sortOrder,
+        fetchStudentFormOptions()
+            .then((formOptions) => {
+                if (!isCancelled) {
+                    setOptions(formOptions);
+                }
+            })
+            .catch((error) => {
+                if (!isCancelled) {
+                    setErrorMessage(
+                        error instanceof Error
+                            ? error.message
+                            : "Failed to load classes and sections."
+                    );
+                }
             });
 
-            setStudents(result.students);
-            setPagination(result.pagination);
-        } catch (error) {
-            setErrorMessage(
-                error instanceof Error
-                    ? error.message
-                    : "Failed to load students."
-            );
-        } finally {
-            setIsLoading(false);
-        }
-    }, [appliedSearch, classId, sectionId, statusFilter, page, sortBy, sortOrder]);
+        return () => {
+            isCancelled = true;
+        };
+    }, [refreshKey]);
 
     useEffect(() => {
-        void loadOptions();
-    }, [loadOptions]);
+        let isCancelled = false;
 
-    useEffect(() => {
-        void loadStudents();
-    }, [loadStudents]);
+        fetchStudents({
+            search: appliedSearch || undefined,
+            classId: classId || undefined,
+            sectionId: sectionId || undefined,
+            status: statusFilter,
+            page,
+            limit: 10,
+            sortBy,
+            sortOrder,
+        })
+            .then((result) => {
+                if (!isCancelled) {
+                    setStudents(result.students);
+                    setPagination(result.pagination);
+                    setErrorMessage(null);
+                }
+            })
+            .catch((error) => {
+                if (!isCancelled) {
+                    setErrorMessage(
+                        error instanceof Error
+                            ? error.message
+                            : "Failed to load students."
+                    );
+                }
+            })
+            .finally(() => {
+                if (!isCancelled) {
+                    setIsLoading(false);
+                }
+            });
+
+        return () => {
+            isCancelled = true;
+        };
+    }, [appliedSearch, classId, sectionId, statusFilter, page, sortBy, sortOrder, refreshKey]);
 
     const filterSections = classId
         ? options.sections.filter((sec) => sec.classId === classId)
@@ -116,11 +132,13 @@ export default function StudentsPage() {
 
     const handleSearchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        setIsLoading(true);
         setPage(1);
         setAppliedSearch(searchInput.trim());
     };
 
     const handleClassFilterChange = (nextClassId: string) => {
+        setIsLoading(true);
         setClassId(nextClassId);
         setSectionId("");
         setPage(1);
@@ -140,8 +158,8 @@ export default function StudentsPage() {
 
     const handleMutationSuccess = (message: string) => {
         setSuccessMessage(message);
-        void loadStudents();
-        void loadOptions();
+        setIsLoading(true);
+        setRefreshKey((k) => k + 1);
     };
 
     return (

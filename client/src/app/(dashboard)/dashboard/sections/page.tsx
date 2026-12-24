@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
     ChevronLeft,
     ChevronRight,
@@ -49,63 +49,80 @@ export default function SectionsPage() {
     const [editingSection, setEditingSection] = useState<SectionItem | null>(null);
     const [statusTarget, setStatusTarget] = useState<SectionItem | null>(null);
 
-    const loadClasses = useCallback(async () => {
-        try {
-            const result = await fetchClasses({
-                status: "all",
-                page: 1,
-                limit: 100,
-                sortBy: "name",
-                sortOrder: "asc",
+    const [refreshKey, setRefreshKey] = useState(0);
+
+    useEffect(() => {
+        let isCancelled = false;
+
+        fetchClasses({
+            status: "all",
+            page: 1,
+            limit: 100,
+            sortBy: "name",
+            sortOrder: "asc",
+        })
+            .then((result) => {
+                if (!isCancelled) {
+                    setClasses(result.classes);
+                }
+            })
+            .catch((error) => {
+                if (!isCancelled) {
+                    setErrorMessage(
+                        error instanceof Error
+                            ? error.message
+                            : "Failed to load classes."
+                    );
+                }
             });
-            setClasses(result.classes);
-        } catch (error) {
-            setErrorMessage(
-                error instanceof Error
-                    ? error.message
-                    : "Failed to load classes."
-            );
-        }
+
+        return () => {
+            isCancelled = true;
+        };
     }, []);
 
-    const loadSections = useCallback(async () => {
-        try {
-            setIsLoading(true);
-            setErrorMessage(null);
+    useEffect(() => {
+        let isCancelled = false;
 
-            const result = await fetchSections({
-                search: appliedSearch || undefined,
-                classId: classFilter || undefined,
-                status: statusFilter,
-                page,
-                limit: 10,
-                sortBy,
-                sortOrder,
+        fetchSections({
+            search: appliedSearch || undefined,
+            classId: classFilter || undefined,
+            status: statusFilter,
+            page,
+            limit: 10,
+            sortBy,
+            sortOrder,
+        })
+            .then((result) => {
+                if (!isCancelled) {
+                    setSections(result.sections);
+                    setPagination(result.pagination);
+                    setErrorMessage(null);
+                }
+            })
+            .catch((error) => {
+                if (!isCancelled) {
+                    setErrorMessage(
+                        error instanceof Error
+                            ? error.message
+                            : "Failed to load sections."
+                    );
+                }
+            })
+            .finally(() => {
+                if (!isCancelled) {
+                    setIsLoading(false);
+                }
             });
 
-            setSections(result.sections);
-            setPagination(result.pagination);
-        } catch (error) {
-            setErrorMessage(
-                error instanceof Error
-                    ? error.message
-                    : "Failed to load sections."
-            );
-        } finally {
-            setIsLoading(false);
-        }
-    }, [appliedSearch, classFilter, statusFilter, page, sortBy, sortOrder]);
-
-    useEffect(() => {
-        void loadClasses();
-    }, [loadClasses]);
-
-    useEffect(() => {
-        void loadSections();
-    }, [loadSections]);
+        return () => {
+            isCancelled = true;
+        };
+    }, [appliedSearch, classFilter, statusFilter, page, sortBy, sortOrder, refreshKey]);
 
     const handleSearchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        setIsLoading(true);
         setPage(1);
         setAppliedSearch(searchInput.trim());
     };
@@ -124,7 +141,8 @@ export default function SectionsPage() {
 
     const handleMutationSuccess = (message: string) => {
         setSuccessMessage(message);
-        void loadSections();
+        setIsLoading(true);
+        setRefreshKey((k) => k + 1);
     };
 
     return (

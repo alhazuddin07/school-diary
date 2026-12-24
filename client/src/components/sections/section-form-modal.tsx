@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 
 import { createSection, updateSection } from "@/lib/sections-api";
@@ -15,35 +15,29 @@ interface SectionFormModalProps {
     onSuccess: (message: string) => void;
 }
 
-export default function SectionFormModal({
-    isOpen,
+interface SectionFormContentProps {
+    mode: "create" | "edit";
+    classes: ClassItem[];
+    initialSection?: SectionItem | null;
+    onClose: () => void;
+    onSuccess: (message: string) => void;
+}
+
+function SectionFormContent({
     mode,
     classes,
     initialSection,
     onClose,
     onSuccess,
-}: SectionFormModalProps) {
-    const [classId, setClassId] = useState("");
-    const [name, setName] = useState("");
+}: SectionFormContentProps) {
+    const [classId, setClassId] = useState(
+        mode === "edit" && initialSection ? initialSection.classId : ""
+    );
+    const [name, setName] = useState(
+        mode === "edit" && initialSection ? initialSection.name : ""
+    );
     const [formError, setFormError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
-
-    useEffect(() => {
-        if (!isOpen) return;
-
-        setFormError(null);
-        if (mode === "edit" && initialSection) {
-            setClassId(initialSection.classId);
-            setName(initialSection.name);
-        } else {
-            setClassId("");
-            setName("");
-        }
-    }, [isOpen, mode, initialSection]);
-
-    if (!isOpen) {
-        return null;
-    }
 
     const selectableClasses = classes.filter(
         (cls) =>
@@ -189,5 +183,29 @@ export default function SectionFormModal({
                 </form>
             </div>
         </div>
+    );
+}
+
+export default function SectionFormModal({
+    isOpen,
+    mode,
+    classes,
+    initialSection,
+    onClose,
+    onSuccess,
+}: SectionFormModalProps) {
+    if (!isOpen) {
+        return null;
+    }
+
+    return (
+        <SectionFormContent
+            key={`${mode}-${initialSection?.id ?? "new"}`}
+            mode={mode}
+            classes={classes}
+            initialSection={initialSection}
+            onClose={onClose}
+            onSuccess={onSuccess}
+        />
     );
 }
