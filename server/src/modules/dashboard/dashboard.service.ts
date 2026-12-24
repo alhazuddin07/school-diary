@@ -365,47 +365,49 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
     };
 };
 
+const createEmptyParentDashboard = (): ParentDashboardData => ({
+    role: "parent",
+    linkedChildren: [],
+    attendanceSummary: { ...EMPTY_ATTENDANCE },
+    recentDiaryEntries: [],
+    upcomingHomework: [],
+});
+
 const getParentDashboard = async (userId: string): Promise<ParentDashboardData> => {
-    const parentObjectId = toObjectId(userId);
-    if (!parentObjectId) {
-        return {
-            role: "parent",
-            linkedChildren: [],
-            attendanceSummary: { ...EMPTY_ATTENDANCE },
-            recentDiaryEntries: [],
-            upcomingHomework: [],
-        };
+    const userObjectId = toObjectId(userId);
+    if (!userObjectId) {
+        return createEmptyParentDashboard();
     }
 
-    // Strictly query only children linked to this authenticated parent
+    // Derive the parent profile strictly from the authenticated user's ID
+    const parentProfile = await getCollection(COLLECTIONS.PARENTS).findOne(
+        { userId: userObjectId },
+        { projection: { _id: 1, isActive: 1 } }
+    );
+
+    if (!parentProfile || parentProfile.isActive === false) {
+        return createEmptyParentDashboard();
+    }
+
+    // Strictly query only children linked to this authenticated parent profile
     const parentLinks = await getCollection(COLLECTIONS.PARENT_STUDENTS)
-        .find({ parentId: parentObjectId })
+        .find({ parentId: parentProfile._id })
         .toArray();
 
     const linkedStudentIds = uniqueObjectIds(parentLinks.map((link) => link.studentId));
     if (linkedStudentIds.length === 0) {
-        return {
-            role: "parent",
-            linkedChildren: [],
-            attendanceSummary: { ...EMPTY_ATTENDANCE },
-            recentDiaryEntries: [],
-            upcomingHomework: [],
-        };
+        return createEmptyParentDashboard();
     }
 
     const students = await getCollection(COLLECTIONS.STUDENTS)
-        .find({ _id: { $in: linkedStudentIds } })
+        .find({ _id: { $in: linkedStudentIds }, isActive: { $ne: false } })
         .toArray();
 
     if (students.length === 0) {
-        return {
-            role: "parent",
-            linkedChildren: [],
-            attendanceSummary: { ...EMPTY_ATTENDANCE },
-            recentDiaryEntries: [],
-            upcomingHomework: [],
-        };
+        return createEmptyParentDashboard();
     }
+
+    const activeStudentIds = students.map((s) => s._id);
 
     const childUserIds = uniqueObjectIds(students.map((s) => s.userId));
     const classIds = uniqueObjectIds(students.map((s) => s.classId));
@@ -422,7 +424,7 @@ const getParentDashboard = async (userId: string): Promise<ParentDashboardData> 
             fetchNameMap(COLLECTIONS.USERS, childUserIds),
             fetchNameMap(COLLECTIONS.CLASSES, classIds),
             fetchNameMap(COLLECTIONS.SECTIONS, sectionIds),
-            buildAttendanceSummary({ studentId: { $in: linkedStudentIds } }),
+            buildAttendanceSummary({ studentId: { $in: activeStudentIds } }),
             classSectionFilters.length > 0
                 ? getCollection(COLLECTIONS.DAILY_DIARIES)
                       .find({ $or: classSectionFilters })
