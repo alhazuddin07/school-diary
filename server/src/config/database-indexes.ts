@@ -90,7 +90,10 @@ export const createDatabaseIndexes = async (): Promise<void> => {
         // Daily diaries
         await db.collection(COLLECTIONS.DAILY_DIARIES).createIndexes([
             { key: { classId: 1, date: -1 } },
+            { key: { classId: 1, sectionId: 1, date: -1 } },
+            { key: { subjectId: 1, date: -1 } },
             { key: { teacherId: 1, date: -1 } },
+            { key: { createdBy: 1, date: -1 } },
         ]);
 
         // Attendance

@@ -3,6 +3,7 @@ import { Router } from "express";
 
 import attendanceRouter from "../modules/attendance/attendance.route.js";
 import classesRouter from "../modules/classes/classes.route.js";
+import dailyDiariesRouter from "../modules/daily-diaries/daily-diaries.route.js";
 import dashboardRouter from "../modules/dashboard/dashboard.route.js";
 import parentStudentLinksRouter from "../modules/parent-student-links/parent-student-links.route.js";
 import parentsRouter from "../modules/parents/parents.route.js";
@@ -44,6 +45,9 @@ v1Router.use("/parent-student-links", parentStudentLinksRouter);
 
 // Attendance management
 v1Router.use("/attendance", attendanceRouter);
+
+// Daily Diary management
+v1Router.use("/daily-diaries", dailyDiariesRouter);
 
 // Mount versioned routes
 router.use("/v1", v1Router);

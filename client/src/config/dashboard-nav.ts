@@ -70,6 +70,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             description: "Mark and review school-wide student attendance.",
         },
         {
+            label: "Daily Diary",
+            href: "/dashboard/daily-diary",
+            icon: "BookText",
+            description: "Create and manage daily classroom diary entries.",
+        },
+        {
             label: "Reports",
             href: "/dashboard/reports",
             icon: "BarChart3",
