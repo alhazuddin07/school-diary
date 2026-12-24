@@ -51,10 +51,27 @@ export const createDatabaseIndexes = async (): Promise<void> => {
             { key: { code: 1 } },
         ]);
 
+        // Teachers
+        await db.collection(COLLECTIONS.TEACHERS).createIndexes([
+            { key: { userId: 1 }, unique: true },
+            {
+                key: { normalizedEmployeeId: 1 },
+                unique: true,
+                partialFilterExpression: {
+                    normalizedEmployeeId: { $type: "string" },
+                },
+            },
+            { key: { employeeId: 1 } },
+        ]);
+
         // Teacher assignments
         await db.collection(COLLECTIONS.TEACHER_ASSIGNMENTS).createIndexes([
             { key: { teacherId: 1 } },
             { key: { classId: 1, sectionId: 1, subjectId: 1 } },
+            {
+                key: { teacherId: 1, classId: 1, sectionId: 1, subjectId: 1 },
+                unique: true,
+            },
         ]);
 
         // Daily diaries

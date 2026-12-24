@@ -100,6 +100,27 @@ const schemas: Record<string, Document> = {
         },
     },
 
+    [COLLECTIONS.TEACHERS]: {
+        bsonType: "object",
+        required: ["userId", "employeeId"],
+        properties: {
+            userId: objectId,
+            employeeId: string,
+            normalizedEmployeeId: string,
+            designation: string,
+            qualification: string,
+            phoneNumber: string,
+            address: string,
+            joiningDate: date,
+            employmentStatus: {
+                enum: ["full-time", "part-time", "contract"],
+            },
+            isActive: boolean,
+            createdAt: date,
+            updatedAt: date,
+        },
+    },
+
     [COLLECTIONS.TEACHER_ASSIGNMENTS]: {
         bsonType: "object",
         required: ["teacherId", "classId", "sectionId", "subjectId"],
@@ -108,6 +129,8 @@ const schemas: Record<string, Document> = {
             classId: objectId,
             sectionId: objectId,
             subjectId: objectId,
+            createdAt: date,
+            updatedAt: date,
         },
     },
 

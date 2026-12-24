@@ -6,6 +6,8 @@ import dashboardRouter from "../modules/dashboard/dashboard.route.js";
 import sectionsRouter from "../modules/sections/sections.route.js";
 import studentsRouter from "../modules/students/students.route.js";
 import subjectsRouter from "../modules/subjects/subjects.route.js";
+import teacherAssignmentsRouter from "../modules/teacher-assignments/teacher-assignments.route.js";
+import teachersRouter from "../modules/teachers/teachers.route.js";
 import healthRouter from "./health.route.js";
 
 const router = Router();
@@ -28,6 +30,10 @@ v1Router.use("/sections", sectionsRouter);
 
 // Subject management (admin)
 v1Router.use("/subjects", subjectsRouter);
+
+// Teacher & Assignment management (admin)
+v1Router.use("/teachers", teachersRouter);
+v1Router.use("/teacher-assignments", teacherAssignmentsRouter);
 
 // Mount versioned routes
 router.use("/v1", v1Router);
