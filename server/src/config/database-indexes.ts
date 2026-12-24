@@ -41,6 +41,13 @@ export const createDatabaseIndexes = async (): Promise<void> => {
                     normalizedName: { $type: "string" },
                 },
             },
+            {
+                key: { normalizedCode: 1 },
+                unique: true,
+                partialFilterExpression: {
+                    normalizedCode: { $type: "string" },
+                },
+            },
             { key: { code: 1 } },
         ]);
 

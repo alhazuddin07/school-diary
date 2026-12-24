@@ -1,4 +1,4 @@
-import { ObjectId, type Document, type Filter } from "mongodb";
+import { MongoServerError, ObjectId, type Document, type Filter } from "mongodb";
 
 import { COLLECTIONS } from "../../config/collections.js";
 import { getCollection } from "../../config/database.js";
@@ -16,6 +16,31 @@ import type {
 
 const normalizeName = (name: string): string => {
     return name.trim().replace(/\s+/g, " ").toLowerCase();
+};
+
+const normalizeCode = (code: string): string => {
+    return code.trim().replace(/\s+/g, "").toUpperCase();
+};
+
+const mapMongoDuplicateError = (error: unknown): never => {
+    if (error instanceof MongoServerError && error.code === 11000) {
+        const keyPattern = error.keyPattern as Record<string, unknown> | undefined;
+        if (keyPattern?.normalizedName || error.message.includes("normalizedName")) {
+            throw new AppError("A subject with this name already exists.", 409);
+        }
+        if (
+            keyPattern?.normalizedCode ||
+            keyPattern?.code ||
+            error.message.includes("normalizedCode")
+        ) {
+            throw new AppError("A subject with this code already exists.", 409);
+        }
+        throw new AppError(
+            "A subject with this name or code already exists.",
+            409
+        );
+    }
+    throw error;
 };
 
 const escapeRegex = (value: string): string => {
@@ -79,6 +104,7 @@ const ensureUniqueSubject = async (
 ): Promise<void> => {
     const subjectsCol = getCollection(COLLECTIONS.SUBJECTS);
     const normalized = normalizeName(name);
+    const normCode = normalizeCode(code);
 
     const nameFilter: Filter<Document> = {
         $or: [
@@ -98,7 +124,10 @@ const ensureUniqueSubject = async (
     }
 
     const codeFilter: Filter<Document> = {
-        code: { $regex: `^${escapeRegex(code)}$`, $options: "i" },
+        $or: [
+            { normalizedCode: normCode },
+            { code: { $regex: `^${escapeRegex(code)}$`, $options: "i" } },
+        ],
     };
     if (excludeId) {
         codeFilter._id = { $ne: excludeId };
@@ -133,21 +162,26 @@ export const createSubject = async (
     input: CreateSubjectInput
 ): Promise<SubjectItem> => {
     const cleanName = input.name.trim().replace(/\s+/g, " ");
-    const cleanCode = input.code.trim().toUpperCase();
+    const cleanCode = normalizeCode(input.code);
 
     await ensureUniqueSubject(cleanName, cleanCode);
 
     const now = new Date();
-    const result = await getCollection(COLLECTIONS.SUBJECTS).insertOne({
-        name: cleanName,
-        normalizedName: normalizeName(cleanName),
-        code: cleanCode,
-        isActive: true,
-        createdAt: now,
-        updatedAt: now,
-    });
+    try {
+        const result = await getCollection(COLLECTIONS.SUBJECTS).insertOne({
+            name: cleanName,
+            normalizedName: normalizeName(cleanName),
+            code: cleanCode,
+            normalizedCode: cleanCode,
+            isActive: true,
+            createdAt: now,
+            updatedAt: now,
+        });
 
-    return getSubjectById(result.insertedId.toString());
+        return getSubjectById(result.insertedId.toString());
+    } catch (error) {
+        return mapMongoDuplicateError(error);
+    }
 };
 
 export const listSubjects = async (
@@ -226,7 +260,7 @@ export const updateSubject = async (
             : String(existing.name ?? "");
     const nextCode =
         input.code !== undefined
-            ? input.code.trim().toUpperCase()
+            ? normalizeCode(input.code)
             : String(existing.code ?? "");
 
     await ensureUniqueSubject(nextName, nextCode, subjectObjectId);
@@ -241,12 +275,17 @@ export const updateSubject = async (
     }
     if (input.code !== undefined) {
         updateFields.code = nextCode;
+        updateFields.normalizedCode = nextCode;
     }
 
-    await subjectsCol.updateOne(
-        { _id: subjectObjectId },
-        { $set: updateFields }
-    );
+    try {
+        await subjectsCol.updateOne(
+            { _id: subjectObjectId },
+            { $set: updateFields }
+        );
+    } catch (error) {
+        return mapMongoDuplicateError(error);
+    }
 
     return getSubjectById(id);
 };

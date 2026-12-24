@@ -93,6 +93,7 @@ const schemas: Record<string, Document> = {
             name: string,
             normalizedName: string,
             code: string,
+            normalizedCode: string,
             isActive: boolean,
             createdAt: date,
             updatedAt: date,
