@@ -34,6 +34,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             description: "Manage parent accounts and student links.",
         },
         {
+            label: "Parent-Student Links",
+            href: "/dashboard/parent-student-links",
+            icon: "Link2",
+            description: "Link parents and guardians to student profiles.",
+        },
+        {
             label: "Classes",
             href: "/dashboard/classes",
             icon: "School",

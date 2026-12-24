@@ -3,6 +3,8 @@ import { Router } from "express";
 
 import classesRouter from "../modules/classes/classes.route.js";
 import dashboardRouter from "../modules/dashboard/dashboard.route.js";
+import parentStudentLinksRouter from "../modules/parent-student-links/parent-student-links.route.js";
+import parentsRouter from "../modules/parents/parents.route.js";
 import sectionsRouter from "../modules/sections/sections.route.js";
 import studentsRouter from "../modules/students/students.route.js";
 import subjectsRouter from "../modules/subjects/subjects.route.js";
@@ -34,6 +36,10 @@ v1Router.use("/subjects", subjectsRouter);
 // Teacher & Assignment management (admin)
 v1Router.use("/teachers", teachersRouter);
 v1Router.use("/teacher-assignments", teacherAssignmentsRouter);
+
+// Parent & Parent-Student Link management (admin)
+v1Router.use("/parents", parentsRouter);
+v1Router.use("/parent-student-links", parentStudentLinksRouter);
 
 // Mount versioned routes
 router.use("/v1", v1Router);

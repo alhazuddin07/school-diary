@@ -14,11 +14,24 @@ export const createDatabaseIndexes = async (): Promise<void> => {
             { key: { classId: 1, sectionId: 1, rollNumber: 1 } },
         ]);
 
+        // Parents
+        await db.collection(COLLECTIONS.PARENTS).createIndexes([
+            { key: { userId: 1 }, unique: true },
+        ]);
+
         // Parent-Student relationships
-        await db.collection(COLLECTIONS.PARENT_STUDENTS).createIndexes([
+        const parentStudentsCol = db.collection(COLLECTIONS.PARENT_STUDENTS);
+        const existingParentLinkIndexes = await parentStudentsCol.indexes();
+        const nonUniqueCompound = existingParentLinkIndexes.find(
+            (idx) => idx.name === "parentId_1_studentId_1" && idx.unique !== true
+        );
+        if (nonUniqueCompound) {
+            await parentStudentsCol.dropIndex("parentId_1_studentId_1");
+        }
+        await parentStudentsCol.createIndexes([
             { key: { parentId: 1 } },
             { key: { studentId: 1 } },
-            { key: { parentId: 1, studentId: 1 } },
+            { key: { parentId: 1, studentId: 1 }, unique: true },
         ]);
 
         // Classes and sections

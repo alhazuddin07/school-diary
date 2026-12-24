@@ -51,14 +51,33 @@ const schemas: Record<string, Document> = {
         },
     },
 
+    [COLLECTIONS.PARENTS]: {
+        bsonType: "object",
+        required: ["userId"],
+        properties: {
+            userId: objectId,
+            phoneNumber: string,
+            address: string,
+            occupation: string,
+            isActive: boolean,
+            createdAt: date,
+            updatedAt: date,
+        },
+    },
+
     [COLLECTIONS.PARENT_STUDENTS]: {
         bsonType: "object",
         required: ["parentId", "studentId", "relationship"],
         properties: {
             parentId: objectId,
             studentId: objectId,
-            relationship: string,
+            relationship: {
+                enum: ["father", "mother", "guardian", "other"],
+            },
+            isPrimary: boolean,
+            isEmergencyContact: boolean,
             createdAt: date,
+            updatedAt: date,
         },
     },
 
