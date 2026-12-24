@@ -48,6 +48,7 @@ export interface SectionOption {
     id: string;
     classId: string;
     name: string;
+    isActive: boolean;
 }
 
 export interface StudentFormOptions {

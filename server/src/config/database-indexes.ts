@@ -22,13 +22,15 @@ export const createDatabaseIndexes = async (): Promise<void> => {
         ]);
 
         // Classes and sections
-        await db.collection(COLLECTIONS.CLASSES).createIndex({
-            name: 1,
-        });
+        await db.collection(COLLECTIONS.CLASSES).createIndexes([
+            { key: { name: 1 } },
+            { key: { name: 1, academicYear: 1 } },
+        ]);
 
-        await db.collection(COLLECTIONS.SECTIONS).createIndex({
-            classId: 1,
-        });
+        await db.collection(COLLECTIONS.SECTIONS).createIndexes([
+            { key: { classId: 1 } },
+            { key: { classId: 1, name: 1 } },
+        ]);
 
         // Teacher assignments
         await db.collection(COLLECTIONS.TEACHER_ASSIGNMENTS).createIndexes([

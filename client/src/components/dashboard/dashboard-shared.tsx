@@ -1,0 +1,236 @@
+import type { ReactNode } from "react";
+import { Calendar, Inbox } from "lucide-react";
+
+import type {
+    AttendanceSummary,
+    DiaryEntryItem,
+    HomeworkItem,
+} from "@/types/dashboard";
+
+export const formatDisplayDate = (isoDate: string): string => {
+    const parsed = new Date(isoDate);
+    if (Number.isNaN(parsed.getTime())) {
+        return isoDate;
+    }
+
+    return parsed.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+    });
+};
+
+interface StatCardProps {
+    title: string;
+    value: number | string;
+    subtitle?: string;
+    icon?: ReactNode;
+}
+
+export function StatCard({ title, value, subtitle, icon }: StatCardProps) {
+    return (
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-medium text-gray-500">{title}</h3>
+                {icon && <span className="text-gray-400">{icon}</span>}
+            </div>
+            <p className="mt-3 text-3xl font-bold text-gray-900">{value}</p>
+            {subtitle && (
+                <p className="mt-1 text-xs text-gray-500">{subtitle}</p>
+            )}
+        </div>
+    );
+}
+
+interface SectionCardProps {
+    title: string;
+    description?: string;
+    children: ReactNode;
+}
+
+export function SectionCard({ title, description, children }: SectionCardProps) {
+    return (
+        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+            <div className="mb-4">
+                <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
+                {description && (
+                    <p className="mt-1 text-sm text-gray-500">{description}</p>
+                )}
+            </div>
+            {children}
+        </section>
+    );
+}
+
+interface EmptyStateProps {
+    title: string;
+    description: string;
+}
+
+export function EmptyState({ title, description }: EmptyStateProps) {
+    return (
+        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-gray-50/70 px-4 py-8 text-center">
+            <Inbox className="h-8 w-8 text-gray-400" />
+            <p className="mt-2 text-sm font-medium text-gray-700">{title}</p>
+            <p className="mt-1 max-w-sm text-xs text-gray-500">{description}</p>
+        </div>
+    );
+}
+
+interface AttendanceSummaryCardProps {
+    title: string;
+    description?: string;
+    summary: AttendanceSummary;
+}
+
+export function AttendanceSummaryCard({
+    title,
+    description,
+    summary,
+}: AttendanceSummaryCardProps) {
+    const items = [
+        { label: "Present", value: summary.present, color: "text-emerald-700 bg-emerald-50" },
+        { label: "Absent", value: summary.absent, color: "text-rose-700 bg-rose-50" },
+        { label: "Late", value: summary.late, color: "text-amber-700 bg-amber-50" },
+        { label: "Excused", value: summary.excused, color: "text-sky-700 bg-sky-50" },
+    ];
+
+    return (
+        <SectionCard title={title} description={description}>
+            {summary.total === 0 ? (
+                <EmptyState
+                    title="No attendance records yet"
+                    description="Attendance statistics will appear here once records are logged."
+                />
+            ) : (
+                <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        {items.map((item) => (
+                            <div
+                                key={item.label}
+                                className={`rounded-lg p-3 ${item.color}`}
+                            >
+                                <p className="text-xs font-medium">{item.label}</p>
+                                <p className="mt-1 text-2xl font-bold">{item.value}</p>
+                            </div>
+                        ))}
+                    </div>
+                    <p className="text-xs text-gray-500">
+                        Total records: <span className="font-semibold text-gray-700">{summary.total}</span>
+                    </p>
+                </div>
+            )}
+        </SectionCard>
+    );
+}
+
+interface DiaryEntriesListProps {
+    entries: DiaryEntryItem[];
+    emptyDescription?: string;
+}
+
+export function DiaryEntriesList({
+    entries,
+    emptyDescription = "No daily diary entries have been posted yet.",
+}: DiaryEntriesListProps) {
+    return (
+        <SectionCard
+            title="Recent Diary Entries"
+            description="Latest classroom notes and daily updates"
+        >
+            {entries.length === 0 ? (
+                <EmptyState
+                    title="No diary entries found"
+                    description={emptyDescription}
+                />
+            ) : (
+                <ul className="divide-y divide-gray-100">
+                    {entries.map((entry) => (
+                        <li key={entry.id} className="py-3 first:pt-0 last:pb-0">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h4 className="font-medium text-gray-900">
+                                    {entry.title}
+                                </h4>
+                                <span className="inline-flex items-center gap-1 text-xs text-gray-500">
+                                    <Calendar className="h-3.5 w-3.5" />
+                                    {formatDisplayDate(entry.date)}
+                                </span>
+                            </div>
+                            <p className="mt-1 line-clamp-2 text-sm text-gray-600">
+                                {entry.content}
+                            </p>
+                            <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+                                {entry.subjectName && (
+                                    <span className="rounded bg-gray-100 px-2 py-0.5">
+                                        {entry.subjectName}
+                                    </span>
+                                )}
+                                {entry.className && (
+                                    <span className="rounded bg-gray-100 px-2 py-0.5">
+                                        {entry.className}
+                                        {entry.sectionName ? ` - ${entry.sectionName}` : ""}
+                                    </span>
+                                )}
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </SectionCard>
+    );
+}
+
+interface HomeworkListProps {
+    items: HomeworkItem[];
+    emptyDescription?: string;
+}
+
+export function HomeworkList({
+    items,
+    emptyDescription = "There is no upcoming homework due.",
+}: HomeworkListProps) {
+    return (
+        <SectionCard
+            title="Upcoming Homework"
+            description="Assignments with upcoming due dates"
+        >
+            {items.length === 0 ? (
+                <EmptyState
+                    title="No upcoming homework"
+                    description={emptyDescription}
+                />
+            ) : (
+                <ul className="divide-y divide-gray-100">
+                    {items.map((hw) => (
+                        <li key={hw.id} className="py-3 first:pt-0 last:pb-0">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h4 className="font-medium text-gray-900">
+                                    {hw.title}
+                                </h4>
+                                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                                    Due {formatDisplayDate(hw.dueDate)}
+                                </span>
+                            </div>
+                            <p className="mt-1 line-clamp-2 text-sm text-gray-600">
+                                {hw.description}
+                            </p>
+                            <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+                                {hw.subjectName && (
+                                    <span className="rounded bg-gray-100 px-2 py-0.5">
+                                        {hw.subjectName}
+                                    </span>
+                                )}
+                                {hw.className && (
+                                    <span className="rounded bg-gray-100 px-2 py-0.5">
+                                        {hw.className}
+                                        {hw.sectionName ? ` - ${hw.sectionName}` : ""}
+                                    </span>
+                                )}
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </SectionCard>
+    );
+}

@@ -1,7 +1,9 @@
 
 import { Router } from "express";
 
+import classesRouter from "../modules/classes/classes.route.js";
 import dashboardRouter from "../modules/dashboard/dashboard.route.js";
+import sectionsRouter from "../modules/sections/sections.route.js";
 import studentsRouter from "../modules/students/students.route.js";
 import healthRouter from "./health.route.js";
 
@@ -18,6 +20,10 @@ v1Router.use("/dashboard", dashboardRouter);
 
 // Student management (admin)
 v1Router.use("/students", studentsRouter);
+
+// Class & Section management (admin)
+v1Router.use("/classes", classesRouter);
+v1Router.use("/sections", sectionsRouter);
 
 // Mount versioned routes
 router.use("/v1", v1Router);

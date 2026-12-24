@@ -94,7 +94,8 @@ const buildStudentLookupStages = (): Document[] => [
 
 const validateClassAndSection = async (
     classObjectId: ObjectId,
-    sectionObjectId: ObjectId
+    sectionObjectId: ObjectId,
+    requireActive: boolean = true
 ): Promise<void> => {
     const [classDoc, sectionDoc] = await Promise.all([
         getCollection(COLLECTIONS.CLASSES).findOne({ _id: classObjectId }),
@@ -117,6 +118,21 @@ const validateClassAndSection = async (
             "Selected section does not belong to the selected class.",
             400
         );
+    }
+
+    if (requireActive) {
+        if (classDoc.isActive === false) {
+            throw new AppError(
+                "Inactive classes cannot be assigned to student profiles.",
+                400
+            );
+        }
+        if (sectionDoc.isActive === false) {
+            throw new AppError(
+                "Inactive sections cannot be assigned to student profiles.",
+                400
+            );
+        }
     }
 };
 
@@ -365,7 +381,18 @@ export const updateStudent = async (
             : (existing.rollNumber as number);
 
     if (input.classId || input.sectionId) {
-        await validateClassAndSection(effectiveClassId, effectiveSectionId);
+        const classChanged =
+            input.classId !== undefined &&
+            !(existing.classId as ObjectId).equals(effectiveClassId);
+        const sectionChanged =
+            input.sectionId !== undefined &&
+            !(existing.sectionId as ObjectId).equals(effectiveSectionId);
+
+        await validateClassAndSection(
+            effectiveClassId,
+            effectiveSectionId,
+            classChanged || sectionChanged
+        );
     }
 
     if (input.studentId !== undefined) {
@@ -489,6 +516,7 @@ export const getStudentFormOptions = async (): Promise<StudentFormOptions> => {
             id: s._id.toString(),
             classId: s.classId?.toString() ?? "",
             name: String(s.name ?? ""),
+            isActive: s.isActive !== false,
         })),
     };
 };

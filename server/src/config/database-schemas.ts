@@ -69,6 +69,8 @@ const schemas: Record<string, Document> = {
             name: string,
             academicYear: string,
             isActive: boolean,
+            createdAt: date,
+            updatedAt: date,
         },
     },
 
@@ -78,6 +80,9 @@ const schemas: Record<string, Document> = {
         properties: {
             classId: objectId,
             name: string,
+            isActive: boolean,
+            createdAt: date,
+            updatedAt: date,
         },
     },
 

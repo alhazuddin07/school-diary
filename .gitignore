@@ -1,0 +1,25 @@
+# Dependencies
+**/node_modules/
+
+# Build outputs
+**/.next/
+**/dist/
+**/build/
+**/out/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Git backup
+**/.git-backup/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Other
+coverage/
+.DS_Store
+Thumbs.db
