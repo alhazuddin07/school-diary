@@ -32,6 +32,12 @@ import type {
     TeacherDashboardData,
 } from "./dashboard.types.js";
 
+import {
+    getDhakaDateKey,
+    getDhakaDayOfWeek,
+    getDhakaTodayUtcRange,
+} from "../../utils/date-utils.js";
+
 const EMPTY_ATTENDANCE: AttendanceSummary = {
     present: 0,
     absent: 0,
@@ -55,12 +61,7 @@ const toIsoString = (value: unknown): string => {
 };
 
 const getTodayRange = (): { startOfToday: Date; endOfToday: Date } => {
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-
-    const endOfToday = new Date(startOfToday);
-    endOfToday.setDate(endOfToday.getDate() + 1);
-
+    const { startOfToday, endOfToday } = getDhakaTodayUtcRange();
     return { startOfToday, endOfToday };
 };
 
@@ -388,16 +389,7 @@ const fetchRecentPublishedResultsForStudents = async (
 };
 
 const getTodayDayOfWeek = (): string => {
-    const days = [
-        "sunday",
-        "monday",
-        "tuesday",
-        "wednesday",
-        "thursday",
-        "friday",
-        "saturday",
-    ];
-    return days[new Date().getDay()] ?? "monday";
+    return getDhakaDayOfWeek();
 };
 
 const fetchTodayTimetable = async (
@@ -1179,7 +1171,7 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
     }
 
     const { startOfToday } = getTodayRange();
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayKey = getDhakaDateKey();
 
     const [
         userDoc,

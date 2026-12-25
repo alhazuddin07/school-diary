@@ -9,6 +9,7 @@ import { COLLECTIONS } from "../../config/collections.js";
 import { getCollection } from "../../config/database.js";
 import type { AuthenticatedUser } from "../../types/auth.types.js";
 import AppError from "../../utils/app-error.js";
+import { getDhakaDateKey } from "../../utils/date-utils.js";
 import {
     ACTIVITY_STATUSES,
     ACTIVITY_TYPES,
@@ -874,7 +875,7 @@ export const registerForActivity = async (
     }
 
     const student = await resolveEligibleStudentForActivity(user.id, activity);
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayKey = getDhakaDateKey();
     const eventDateKey = toDateKey(activity.eventDateKey ?? activity.date);
     if (eventDateKey < todayKey) {
         throw new AppError(
@@ -983,7 +984,7 @@ export const cancelRegistration = async (
         );
     }
 
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayKey = getDhakaDateKey();
     const eventDateKey = toDateKey(activity.eventDateKey ?? activity.date);
     if (eventDateKey < todayKey) {
         throw new AppError(

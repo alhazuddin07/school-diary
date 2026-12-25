@@ -539,7 +539,27 @@ export const createTimetableEntry = async (
                 updatedAt: now,
             });
 
-            const created = await getCollection(COLLECTIONS.TIMETABLES).findOne({
+            // Post-insert overlap verification for multi-instance safety
+            const timetablesCol = getCollection(COLLECTIONS.TIMETABLES);
+            const raceConflict = await timetablesCol.findOne({
+                _id: { $lt: res.insertedId },
+                dayOfWeek: input.dayOfWeek,
+                startTime: { $lt: input.endTime },
+                endTime: { $gt: input.startTime },
+                $or: [
+                    { classId: classObjectId, sectionId: sectionObjectId },
+                    { teacherId: teacherObjectId },
+                ],
+            });
+            if (raceConflict) {
+                await timetablesCol.deleteOne({ _id: res.insertedId });
+                throw new AppError(
+                    "Schedule conflict: class/section or teacher already has a period at this time.",
+                    409
+                );
+            }
+
+            const created = await timetablesCol.findOne({
                 _id: res.insertedId,
             });
             const [enriched] = await enrichTimetableDocs(created ? [created] : []);

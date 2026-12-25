@@ -9,6 +9,7 @@ import { COLLECTIONS } from "../../config/collections.js";
 import { getCollection } from "../../config/database.js";
 import type { AuthenticatedUser } from "../../types/auth.types.js";
 import AppError from "../../utils/app-error.js";
+import { getDhakaDateKey } from "../../utils/date-utils.js";
 import type {
     ChildHomeworkStatus,
     EvaluationStatus,
@@ -52,7 +53,7 @@ const toDateKey = (value: unknown): string => {
     return new Date().toISOString().slice(0, 10);
 };
 
-const getTodayKey = (): string => new Date().toISOString().slice(0, 10);
+const getTodayKey = (): string => getDhakaDateKey();
 
 const toIsoOrNull = (value: unknown): string | null => {
     if (value instanceof Date) {

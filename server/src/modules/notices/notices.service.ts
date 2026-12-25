@@ -4,6 +4,7 @@ import { COLLECTIONS } from "../../config/collections.js";
 import { getCollection } from "../../config/database.js";
 import type { AuthenticatedUser } from "../../types/auth.types.js";
 import AppError from "../../utils/app-error.js";
+import { getDhakaDateKey } from "../../utils/date-utils.js";
 import {
     NOTICE_AUDIENCES,
     NOTICE_CATEGORIES,
@@ -53,7 +54,7 @@ const toIsoOrNull = (value: unknown): string | null => {
     return null;
 };
 
-const getTodayKey = (): string => new Date().toISOString().slice(0, 10);
+const getTodayKey = (): string => getDhakaDateKey();
 
 const normalizeCategory = (val: unknown): NoticeCategory => {
     return typeof val === "string" &&
