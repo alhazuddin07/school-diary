@@ -7,6 +7,7 @@ import classesRouter from "../modules/classes/classes.route.js";
 import dailyDiariesRouter from "../modules/daily-diaries/daily-diaries.route.js";
 import dashboardRouter from "../modules/dashboard/dashboard.route.js";
 import homeworkRouter from "../modules/homework/homework.route.js";
+import noticesRouter from "../modules/notices/notices.route.js";
 import parentStudentLinksRouter from "../modules/parent-student-links/parent-student-links.route.js";
 import parentsRouter from "../modules/parents/parents.route.js";
 import sectionsRouter from "../modules/sections/sections.route.js";
@@ -56,6 +57,9 @@ v1Router.use("/homework", homeworkRouter);
 
 // School Events & Activities management
 v1Router.use("/activities", activitiesRouter);
+
+// Notices & Announcements management
+v1Router.use("/notices", noticesRouter);
 
 // Mount versioned routes
 router.use("/v1", v1Router);

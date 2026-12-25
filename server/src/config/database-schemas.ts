@@ -384,6 +384,56 @@ const schemas: Record<string, Document> = {
         },
     },
 
+    [COLLECTIONS.NOTICES]: {
+        bsonType: "object",
+        required: [
+            "title",
+            "content",
+            "category",
+            "targetAudience",
+            "status",
+            "createdBy",
+        ],
+        properties: {
+            title: string,
+            content: string,
+            category: {
+                enum: [
+                    "general",
+                    "academic",
+                    "exam",
+                    "event",
+                    "holiday",
+                    "urgent",
+                    "other",
+                ],
+            },
+            targetAudience: {
+                enum: [
+                    "all",
+                    "students",
+                    "teachers",
+                    "parents",
+                    "selected_classes",
+                ],
+            },
+            classIds: {
+                bsonType: "array",
+                items: objectId,
+            },
+            status: {
+                enum: ["draft", "published", "archived"],
+            },
+            publishAt: date,
+            publishAtKey: string,
+            expiryDate: date,
+            expiryDateKey: string,
+            createdBy: objectId,
+            createdAt: date,
+            updatedAt: date,
+        },
+    },
+
     [COLLECTIONS.NOTIFICATIONS]: {
         bsonType: "object",
         required: ["userId", "title", "message", "isRead", "createdAt"],

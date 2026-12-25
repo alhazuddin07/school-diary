@@ -31,6 +31,17 @@ export interface AttendanceSummary {
     total: number;
 }
 
+export interface NoticeDashboardItem {
+    id: string;
+    title: string;
+    content: string;
+    category: string;
+    targetAudience: string;
+    publishAt: string | null;
+    expiryDate: string | null;
+    createdAt: string;
+}
+
 export interface ActivityItem {
     id: string;
     title: string;
@@ -250,6 +261,7 @@ export interface AdminDashboardData {
     recentSubmissions: AdminRecentSubmissionItem[];
     recentParentLinks: AdminRecentParentLinkItem[];
     recentActivities: ActivityItem[];
+    recentNotices: NoticeDashboardItem[];
 }
 
 export interface TeacherAssignmentDetailItem {
@@ -289,6 +301,7 @@ export interface TeacherDashboardData {
     recentDiaryEntries: DiaryEntryItem[];
     upcomingHomework: (HomeworkItem & { submissionCount?: number })[];
     publishedActivities: ActivityItem[];
+    recentNotices: NoticeDashboardItem[];
 }
 
 export interface StudentDashboardData {
@@ -306,6 +319,7 @@ export interface StudentDashboardData {
     upcomingExams: ExamItem[];
     subjects: AssignedSubjectItem[];
     publishedActivities: ActivityItem[];
+    recentNotices: NoticeDashboardItem[];
 }
 
 export interface ParentDashboardData {
@@ -318,6 +332,7 @@ export interface ParentDashboardData {
     recentDiaryEntries: DiaryEntryItem[];
     upcomingHomework: HomeworkItem[];
     publishedActivities: ActivityItem[];
+    recentNotices: NoticeDashboardItem[];
 }
 
 export interface ActivityCoordinatorDashboardData {
@@ -332,6 +347,7 @@ export interface ActivityCoordinatorDashboardData {
     registeredParticipantsCount: number;
     recentlyCreatedActivities: ActivityItem[];
     upcomingActivities: ActivityItem[];
+    recentNotices: NoticeDashboardItem[];
 }
 
 export type DashboardData =

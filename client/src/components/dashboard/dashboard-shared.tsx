@@ -7,6 +7,7 @@ import type {
     AttendanceSummary,
     DiaryEntryItem,
     HomeworkItem,
+    NoticeDashboardItem,
 } from "@/types/dashboard";
 
 export const formatDisplayDate = (isoDate: string): string => {
@@ -320,6 +321,65 @@ export function PublishedActivitiesCard({
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
                 >
                     View All Activities
+                    <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+            </div>
+        </SectionCard>
+    );
+}
+
+export function RecentNoticesCard({
+    notices,
+    description = "Recent published school notices and announcements",
+}: {
+    notices: NoticeDashboardItem[];
+    description?: string;
+}) {
+    return (
+        <SectionCard
+            title="Recent Notices & Announcements"
+            description={description}
+        >
+            {notices.length === 0 ? (
+                <EmptyState
+                    title="No notices available"
+                    description="Published school notices relevant to you will appear here."
+                />
+            ) : (
+                <ul className="divide-y divide-gray-100">
+                    {notices.map((notice) => (
+                        <li
+                            key={notice.id}
+                            className="py-3 first:pt-0 last:pb-0"
+                        >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-blue-700">
+                                        {notice.category}
+                                    </span>
+                                    <h4 className="font-medium text-gray-900">
+                                        {notice.title}
+                                    </h4>
+                                </div>
+                                <span className="text-xs text-gray-500">
+                                    {formatDisplayDate(
+                                        notice.publishAt ?? notice.createdAt
+                                    )}
+                                </span>
+                            </div>
+                            <p className="mt-1 line-clamp-2 text-sm text-gray-600">
+                                {notice.content}
+                            </p>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <div className="mt-4 border-t border-gray-100 pt-3">
+                <Link
+                    href="/dashboard/notices"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                >
+                    View All Notices
                     <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
             </div>

@@ -160,6 +160,14 @@ export const createDatabaseIndexes = async (): Promise<void> => {
             { key: { studentId: 1, status: 1 } },
         ]);
 
+        // Notices
+        await db.collection(COLLECTIONS.NOTICES).createIndexes([
+            { key: { status: 1, targetAudience: 1, publishAt: -1 } },
+            { key: { createdBy: 1, createdAt: -1 } },
+            { key: { expiryDate: 1 } },
+            { key: { classIds: 1 } },
+        ]);
+
         // Notifications
         await db.collection(COLLECTIONS.NOTIFICATIONS).createIndexes([
             { key: { userId: 1, createdAt: -1 } },

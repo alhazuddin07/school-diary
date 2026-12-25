@@ -14,6 +14,7 @@ import {
 import type { ActivityCoordinatorDashboardData } from "@/types/dashboard";
 import {
     EmptyState,
+    RecentNoticesCard,
     SectionCard,
     StatCard,
     formatDisplayDate,
@@ -188,6 +189,8 @@ export default function ActivityCoordinatorDashboard({
                     )}
                 </SectionCard>
             </div>
+
+            <RecentNoticesCard notices={data.recentNotices} />
         </div>
     );
 }

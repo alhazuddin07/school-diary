@@ -88,6 +88,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             description: "Create, publish, and manage school events and activities.",
         },
         {
+            label: "Notices",
+            href: "/dashboard/notices",
+            icon: "Megaphone",
+            description: "Publish and manage school-wide notices and announcements.",
+        },
+        {
             label: "Reports",
             href: "/dashboard/reports",
             icon: "BarChart3",
@@ -142,6 +148,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             href: "/dashboard/activities",
             icon: "Sparkles",
             description: "View published school events and class activities.",
+        },
+        {
+            label: "Notices",
+            href: "/dashboard/notices",
+            icon: "Megaphone",
+            description: "Read published notices and announcements.",
         },
     ],
     student: [
@@ -199,6 +211,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             icon: "Sparkles",
             description: "Explore and register for school activities.",
         },
+        {
+            label: "Notices",
+            href: "/dashboard/notices",
+            icon: "Megaphone",
+            description: "Read official notices and class announcements.",
+        },
     ],
     parent: [
         {
@@ -249,6 +267,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             icon: "Sparkles",
             description: "View published school events for your children.",
         },
+        {
+            label: "Notices",
+            href: "/dashboard/notices",
+            icon: "Megaphone",
+            description: "Read published notices for parents and your children.",
+        },
     ],
     activityCoordinator: [
         {
@@ -262,6 +286,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             href: "/dashboard/activities",
             icon: "Sparkles",
             description: "Create and manage co-curricular activities.",
+        },
+        {
+            label: "Notices",
+            href: "/dashboard/notices",
+            icon: "Megaphone",
+            description: "Create and manage your notices and announcements.",
         },
         {
             label: "Participants",

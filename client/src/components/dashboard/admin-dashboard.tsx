@@ -23,6 +23,7 @@ import {
     DiaryEntriesList,
     EmptyState,
     HomeworkList,
+    RecentNoticesCard,
     SectionCard,
     StatCard,
     formatDisplayDate,
@@ -578,6 +579,8 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
                     </ul>
                 )}
             </SectionCard>
+
+            <RecentNoticesCard notices={data.recentNotices} />
         </div>
     );
 }

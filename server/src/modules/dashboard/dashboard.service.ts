@@ -21,6 +21,7 @@ import type {
     DiaryEntryItem,
     ExamItem,
     HomeworkItem,
+    NoticeDashboardItem,
     ParentDashboardData,
     StudentAttendanceItem,
     StudentDashboardData,
@@ -250,6 +251,62 @@ const fetchPublishedActivitiesForAudience = async (
         .toArray();
 
     return mapActivities(docs);
+};
+
+const mapNotices = (docs: Document[]): NoticeDashboardItem[] => {
+    return docs.map((doc) => ({
+        id: doc._id.toString(),
+        title: String(doc.title ?? ""),
+        content: String(doc.content ?? ""),
+        category: String(doc.category ?? "general"),
+        targetAudience: String(doc.targetAudience ?? "all"),
+        publishAt: doc.publishAt ? toIsoString(doc.publishAt) : null,
+        expiryDate: doc.expiryDate ? toIsoString(doc.expiryDate) : null,
+        createdAt: toIsoString(doc.createdAt),
+    }));
+};
+
+const fetchPublishedNoticesForAudience = async (
+    audienceTargets: string[],
+    classIds: ObjectId[]
+): Promise<NoticeDashboardItem[]> => {
+    const { startOfToday, endOfToday } = getTodayRange();
+    const audienceOr: Filter<Document>[] = audienceTargets.map((t) => ({
+        targetAudience: t,
+    }));
+    if (classIds.length > 0) {
+        audienceOr.push({
+            targetAudience: "selected_classes",
+            classIds: { $in: classIds },
+        });
+    }
+
+    const docs = await getCollection(COLLECTIONS.NOTICES)
+        .find({
+            $and: [
+                { status: "published" },
+                {
+                    $or: [
+                        { publishAt: { $exists: false } },
+                        { publishAt: null },
+                        { publishAt: { $lte: endOfToday } },
+                    ],
+                },
+                {
+                    $or: [
+                        { expiryDate: { $exists: false } },
+                        { expiryDate: null },
+                        { expiryDate: { $gte: startOfToday } },
+                    ],
+                },
+                { $or: audienceOr },
+            ],
+        })
+        .sort({ publishAt: -1, createdAt: -1 })
+        .limit(5)
+        .toArray();
+
+    return mapNotices(docs);
 };
 
 const computeAttendancePct = (summary: AttendanceSummary): number | null => {
@@ -622,6 +679,12 @@ const getAdminDashboard = async (): Promise<AdminDashboardData> => {
             };
         });
 
+    const recentNoticeDocs = await getCollection(COLLECTIONS.NOTICES)
+        .find({ status: "published" })
+        .sort({ publishAt: -1, createdAt: -1 })
+        .limit(5)
+        .toArray();
+
     return {
         role: "admin",
         totalStudents: studentsStats.total,
@@ -671,6 +734,7 @@ const getAdminDashboard = async (): Promise<AdminDashboardData> => {
         recentSubmissions,
         recentParentLinks,
         recentActivities: mapActivities(recentActivityDocs),
+        recentNotices: mapNotices(recentNoticeDocs),
     };
 };
 
@@ -694,6 +758,7 @@ const createEmptyTeacherDashboard = (
     recentDiaryEntries: [],
     upcomingHomework: [],
     publishedActivities: [],
+    recentNotices: [],
 });
 
 const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData> => {
@@ -826,6 +891,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         upcomingHomeworkBase,
         submissionCounts,
         publishedActivities,
+        recentNotices,
     ] = await Promise.all([
         fetchNameMap(COLLECTIONS.USERS, studentUserIds),
         enrichDiaries(diaryDocs),
@@ -839,6 +905,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
                   .toArray()
             : Promise.resolve([]),
         fetchPublishedActivitiesForAudience(["all", "teachers"], classIds),
+        fetchPublishedNoticesForAudience(["all", "teachers"], classIds),
     ]);
 
     const submissionCountMap = new Map<string, number>();
@@ -922,6 +989,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         recentDiaryEntries,
         upcomingHomework,
         publishedActivities,
+        recentNotices,
     };
 };
 
@@ -943,6 +1011,7 @@ const createEmptyStudentDashboard = (
     upcomingExams: [],
     subjects: [],
     publishedActivities: [],
+    recentNotices: [],
 });
 
 const getStudentDashboard = async (userId: string): Promise<StudentDashboardData> => {
@@ -1066,6 +1135,7 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
         examClassMap,
         subjectDocs,
         publishedActivities,
+        recentNotices,
     ] = await Promise.all([
         enrichDiaries(diaryDocs),
         enrichHomework(upcomingHwDocs),
@@ -1078,6 +1148,10 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
                   .toArray()
             : Promise.resolve([]),
         fetchPublishedActivitiesForAudience(
+            ["all", "students"],
+            student.classId instanceof ObjectId ? [student.classId] : []
+        ),
+        fetchPublishedNoticesForAudience(
             ["all", "students"],
             student.classId instanceof ObjectId ? [student.classId] : []
         ),
@@ -1208,6 +1282,7 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
         upcomingExams,
         subjects,
         publishedActivities,
+        recentNotices,
     };
 };
 
@@ -1223,6 +1298,7 @@ const createEmptyParentDashboard = (
     recentDiaryEntries: [],
     upcomingHomework: [],
     publishedActivities: [],
+    recentNotices: [],
 });
 
 const getParentDashboard = async (
@@ -1356,12 +1432,17 @@ const getParentDashboard = async (
     );
 
     const targetClassIds = uniqueObjectIds(targetStudents.map((s) => s.classId));
-    const [recentDiaryEntries, upcomingHomeworkBase, publishedActivities] =
-        await Promise.all([
-            enrichDiaries(diaryDocs),
-            enrichHomework(homeworkDocs),
-            fetchPublishedActivitiesForAudience(["all", "parents"], targetClassIds),
-        ]);
+    const [
+        recentDiaryEntries,
+        upcomingHomeworkBase,
+        publishedActivities,
+        recentNotices,
+    ] = await Promise.all([
+        enrichDiaries(diaryDocs),
+        enrichHomework(homeworkDocs),
+        fetchPublishedActivitiesForAudience(["all", "parents"], targetClassIds),
+        fetchPublishedNoticesForAudience(["all", "parents"], targetClassIds),
+    ]);
 
     const upcomingHomework = upcomingHomeworkBase.map((hw) => ({
         ...hw,
@@ -1402,6 +1483,7 @@ const getParentDashboard = async (
         recentDiaryEntries,
         upcomingHomework,
         publishedActivities,
+        recentNotices,
     };
 };
 
@@ -1422,6 +1504,7 @@ const getActivityCoordinatorDashboard = async (
             registeredParticipantsCount: 0,
             recentlyCreatedActivities: [],
             upcomingActivities: [],
+            recentNotices: [],
         };
     }
 
@@ -1493,6 +1576,14 @@ const getActivityCoordinatorDashboard = async (
               })
             : 0;
 
+    const [ownedNoticeDocs] = await Promise.all([
+        getCollection(COLLECTIONS.NOTICES)
+            .find({ status: "published" })
+            .sort({ publishAt: -1, createdAt: -1 })
+            .limit(5)
+            .toArray(),
+    ]);
+
     return {
         role: "activityCoordinator",
         totalActivities,
@@ -1505,6 +1596,7 @@ const getActivityCoordinatorDashboard = async (
         registeredParticipantsCount,
         recentlyCreatedActivities: mapActivities(recentDocs),
         upcomingActivities: mapActivities(upcomingDocs),
+        recentNotices: mapNotices(ownedNoticeDocs),
     };
 };
 

@@ -7,6 +7,7 @@ import {
     EmptyState,
     HomeworkList,
     PublishedActivitiesCard,
+    RecentNoticesCard,
     SectionCard,
     StatCard,
 } from "./dashboard-shared";
@@ -275,6 +276,11 @@ export default function ParentDashboard({
                     <PublishedActivitiesCard
                         activities={data.publishedActivities}
                         description="Published school events for parents and your linked children"
+                    />
+
+                    <RecentNoticesCard
+                        notices={data.recentNotices}
+                        description="Published notices for parents and your linked children"
                     />
                 </div>
             </div>
