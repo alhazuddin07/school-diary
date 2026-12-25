@@ -5,12 +5,14 @@ import {
     BookOpen,
     ChevronLeft,
     ChevronRight,
+    Eye,
     Pencil,
     Plus,
     Power,
     Search,
 } from "lucide-react";
 
+import SubjectDetailsModal from "@/components/subjects/subject-details-modal";
 import SubjectFormModal from "@/components/subjects/subject-form-modal";
 import SubjectStatusDialog from "@/components/subjects/subject-status-dialog";
 import { fetchClasses } from "@/lib/classes-api";
@@ -48,6 +50,7 @@ export default function SubjectsPage() {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [formMode, setFormMode] = useState<"create" | "edit">("create");
     const [editingSubject, setEditingSubject] = useState<SubjectItem | null>(null);
+    const [detailsSubjectId, setDetailsSubjectId] = useState<string | null>(null);
     const [statusTarget, setStatusTarget] = useState<SubjectItem | null>(null);
 
     const [refreshKey, setRefreshKey] = useState(0);
@@ -346,6 +349,18 @@ export default function SubjectsPage() {
                                             <div className="flex items-center justify-end gap-1.5">
                                                 <button
                                                     type="button"
+                                                    onClick={() =>
+                                                        setDetailsSubjectId(
+                                                            subject.id
+                                                        )
+                                                    }
+                                                    className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100"
+                                                >
+                                                    <Eye className="h-3.5 w-3.5" />
+                                                    Details
+                                                </button>
+                                                <button
+                                                    type="button"
                                                     onClick={() => handleOpenEdit(subject)}
                                                     className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100"
                                                 >
@@ -435,6 +450,11 @@ export default function SubjectsPage() {
                 subject={statusTarget}
                 onClose={() => setStatusTarget(null)}
                 onSuccess={handleMutationSuccess}
+            />
+
+            <SubjectDetailsModal
+                subjectId={detailsSubjectId}
+                onClose={() => setDetailsSubjectId(null)}
             />
         </div>
     );

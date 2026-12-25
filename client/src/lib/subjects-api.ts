@@ -59,6 +59,10 @@ export function fetchSubjects(
     );
 }
 
+export function fetchSubjectById(id: string): Promise<SubjectItem> {
+    return requestSubjectApi<SubjectItem>(`/${encodeURIComponent(id)}`);
+}
+
 export function createSubject(
     payload: CreateSubjectPayload
 ): Promise<SubjectItem> {
