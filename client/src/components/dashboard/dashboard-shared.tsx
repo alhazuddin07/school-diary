@@ -5,6 +5,7 @@ import { ArrowRight, Calendar, Inbox, MapPin } from "lucide-react";
 import type {
     ActivityItem,
     AttendanceSummary,
+    DashboardPublishedResultItem,
     DiaryEntryItem,
     HomeworkItem,
     NoticeDashboardItem,
@@ -380,6 +381,68 @@ export function RecentNoticesCard({
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
                 >
                     View All Notices
+                    <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+            </div>
+        </SectionCard>
+    );
+}
+
+export function PublishedResultsCard({
+    results,
+    description = "Recent published exam results",
+}: {
+    results: DashboardPublishedResultItem[];
+    description?: string;
+}) {
+    return (
+        <SectionCard title="Published Exam Results" description={description}>
+            {results.length === 0 ? (
+                <EmptyState
+                    title="No published results yet"
+                    description="Published exam results will appear here once released."
+                />
+            ) : (
+                <ul className="divide-y divide-gray-100">
+                    {results.map((r) => (
+                        <li
+                            key={`${r.examId}:${r.studentName}`}
+                            className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
+                        >
+                            <div>
+                                <h4 className="font-medium text-gray-900">
+                                    {r.examTitle}
+                                </h4>
+                                <p className="text-xs text-gray-500">
+                                    {r.studentName} •{" "}
+                                    {formatDisplayDate(r.examDate)}
+                                </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <span className="text-xs font-semibold text-gray-900">
+                                    {r.totalObtained}/{r.totalPossible} (
+                                    {r.overallPercentage}%)
+                                </span>
+                                <span
+                                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                        r.overallPassed
+                                            ? "bg-emerald-50 text-emerald-700"
+                                            : "bg-rose-50 text-rose-700"
+                                    }`}
+                                >
+                                    {r.overallGrade}
+                                </span>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <div className="mt-4 border-t border-gray-100 pt-3">
+                <Link
+                    href="/dashboard/results"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                >
+                    View Detailed Results
                     <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
             </div>

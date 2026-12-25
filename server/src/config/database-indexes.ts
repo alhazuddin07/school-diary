@@ -136,12 +136,13 @@ export const createDatabaseIndexes = async (): Promise<void> => {
         ]);
 
         // Exams and results
-        await db.collection(COLLECTIONS.EXAMS).createIndex({
-            classId: 1,
-            examDate: 1,
-        });
+        await db.collection(COLLECTIONS.EXAMS).createIndexes([
+            { key: { classId: 1, startDate: 1 } },
+            { key: { status: 1, startDate: 1 } },
+        ]);
 
         await db.collection(COLLECTIONS.RESULTS).createIndexes([
+            { key: { examId: 1, studentId: 1, subjectId: 1 }, unique: true },
             { key: { studentId: 1, examId: 1 } },
             { key: { examId: 1 } },
         ]);

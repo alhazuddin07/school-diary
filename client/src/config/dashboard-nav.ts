@@ -82,6 +82,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             description: "Create and manage student homework assignments.",
         },
         {
+            label: "Exams",
+            href: "/dashboard/exams",
+            icon: "FileQuestion",
+            description: "Schedule exams, enter marks, and publish results.",
+        },
+        {
             label: "Activities",
             href: "/dashboard/activities",
             icon: "Sparkles",
@@ -136,6 +142,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             href: "/dashboard/homework",
             icon: "FileEdit",
             description: "Assign and review class homework.",
+        },
+        {
+            label: "Exams",
+            href: "/dashboard/exams",
+            icon: "FileQuestion",
+            description: "Enter and manage marks for assigned exams.",
         },
         {
             label: "Leave Applications",

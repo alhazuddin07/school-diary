@@ -104,6 +104,18 @@ export interface ExamItem {
     className: string | null;
 }
 
+export interface DashboardPublishedResultItem {
+    examId: string;
+    examTitle: string;
+    examDate: string;
+    studentName: string;
+    totalObtained: number;
+    totalPossible: number;
+    overallPercentage: number;
+    overallGrade: string;
+    overallPassed: boolean;
+}
+
 export interface AssignedClassItem {
     classId: string;
     className: string;
@@ -295,6 +307,7 @@ export interface StudentDashboardData {
     subjects: AssignedSubjectItem[];
     publishedActivities: ActivityItem[];
     recentNotices: NoticeDashboardItem[];
+    recentPublishedResults: DashboardPublishedResultItem[];
 }
 
 export interface ParentDashboardData {
@@ -308,6 +321,7 @@ export interface ParentDashboardData {
     upcomingHomework: HomeworkItem[];
     publishedActivities: ActivityItem[];
     recentNotices: NoticeDashboardItem[];
+    recentPublishedResults: DashboardPublishedResultItem[];
 }
 
 export interface ActivityCoordinatorDashboardData {

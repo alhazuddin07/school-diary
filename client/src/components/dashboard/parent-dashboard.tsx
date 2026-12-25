@@ -7,6 +7,7 @@ import {
     EmptyState,
     HomeworkList,
     PublishedActivitiesCard,
+    PublishedResultsCard,
     RecentNoticesCard,
     SectionCard,
     StatCard,
@@ -272,6 +273,11 @@ export default function ParentDashboard({
                             }
                         />
                     </div>
+
+                    <PublishedResultsCard
+                        results={data.recentPublishedResults}
+                        description="Published exam results for your linked children"
+                    />
 
                     <PublishedActivitiesCard
                         activities={data.publishedActivities}

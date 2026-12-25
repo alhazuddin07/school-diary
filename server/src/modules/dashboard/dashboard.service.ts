@@ -18,6 +18,7 @@ import type {
     AssignedSubjectItem,
     AttendanceSummary,
     DashboardData,
+    DashboardPublishedResultItem,
     DiaryEntryItem,
     ExamItem,
     HomeworkItem,
@@ -307,6 +308,82 @@ const fetchPublishedNoticesForAudience = async (
         .toArray();
 
     return mapNotices(docs);
+};
+
+const fetchRecentPublishedResultsForStudents = async (
+    students: Document[]
+): Promise<DashboardPublishedResultItem[]> => {
+    if (students.length === 0) return [];
+    const studentIds = students.map((s) => s._id as ObjectId);
+    const classIds = uniqueObjectIds(students.map((s) => s.classId));
+    if (classIds.length === 0) return [];
+
+    const publishedExams = await getCollection(COLLECTIONS.EXAMS)
+        .find({ status: "published", classId: { $in: classIds } })
+        .sort({ startDate: -1 })
+        .limit(5)
+        .toArray();
+    if (publishedExams.length === 0) return [];
+
+    const examIds = publishedExams.map((e) => e._id as ObjectId);
+    const resultDocs = await getCollection(COLLECTIONS.RESULTS)
+        .find({ examId: { $in: examIds }, studentId: { $in: studentIds } })
+        .toArray();
+    if (resultDocs.length === 0) return [];
+
+    const userIds = uniqueObjectIds(students.map((s) => s.userId));
+    const userMap = await fetchNameMap(COLLECTIONS.USERS, userIds);
+
+    const items: DashboardPublishedResultItem[] = [];
+    for (const exam of publishedExams) {
+        for (const student of students) {
+            const stuResults = resultDocs.filter(
+                (r) => r.examId.equals(exam._id) && r.studentId.equals(student._id)
+            );
+            if (stuResults.length === 0) continue;
+
+            let totalObtained = 0;
+            let totalPossible = 0;
+            let allPassed = true;
+            for (const r of stuResults) {
+                const m = Number(r.marksObtained ?? 0);
+                const t = Number(r.totalMarks ?? 100);
+                const p = Number(r.passMarks ?? 33);
+                totalObtained += m;
+                totalPossible += t;
+                if (m < p) allPassed = false;
+            }
+            const pct =
+                totalPossible > 0
+                    ? Math.round((totalObtained / totalPossible) * 1000) / 10
+                    : 0;
+            let grade = "F";
+            if (allPassed) {
+                if (pct >= 90) grade = "A+";
+                else if (pct >= 80) grade = "A";
+                else if (pct >= 70) grade = "B";
+                else if (pct >= 60) grade = "C";
+                else if (pct >= 50) grade = "D";
+                else grade = "E";
+            }
+
+            items.push({
+                examId: exam._id.toString(),
+                examTitle: String(exam.name ?? ""),
+                examDate: toIsoString(exam.startDate),
+                studentName: student.userId
+                    ? userMap.get(student.userId.toString()) ?? "Student"
+                    : "Student",
+                totalObtained,
+                totalPossible,
+                overallPercentage: pct,
+                overallGrade: grade,
+                overallPassed: allPassed,
+            });
+        }
+    }
+
+    return items.slice(0, 5);
 };
 
 const computeAttendancePct = (summary: AttendanceSummary): number | null => {
@@ -1012,6 +1089,7 @@ const createEmptyStudentDashboard = (
     subjects: [],
     publishedActivities: [],
     recentNotices: [],
+    recentPublishedResults: [],
 });
 
 const getStudentDashboard = async (userId: string): Promise<StudentDashboardData> => {
@@ -1136,6 +1214,7 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
         subjectDocs,
         publishedActivities,
         recentNotices,
+        recentPublishedResults,
     ] = await Promise.all([
         enrichDiaries(diaryDocs),
         enrichHomework(upcomingHwDocs),
@@ -1155,6 +1234,7 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
             ["all", "students"],
             student.classId instanceof ObjectId ? [student.classId] : []
         ),
+        fetchRecentPublishedResultsForStudents([student]),
     ]);
 
     const upcomingHomework: HomeworkItem[] = upcomingHomeworkRaw.map((hw) => ({
@@ -1283,6 +1363,7 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
         subjects,
         publishedActivities,
         recentNotices,
+        recentPublishedResults,
     };
 };
 
@@ -1299,6 +1380,7 @@ const createEmptyParentDashboard = (
     upcomingHomework: [],
     publishedActivities: [],
     recentNotices: [],
+    recentPublishedResults: [],
 });
 
 const getParentDashboard = async (
@@ -1437,11 +1519,13 @@ const getParentDashboard = async (
         upcomingHomeworkBase,
         publishedActivities,
         recentNotices,
+        recentPublishedResults,
     ] = await Promise.all([
         enrichDiaries(diaryDocs),
         enrichHomework(homeworkDocs),
         fetchPublishedActivitiesForAudience(["all", "parents"], targetClassIds),
         fetchPublishedNoticesForAudience(["all", "parents"], targetClassIds),
+        fetchRecentPublishedResultsForStudents(targetStudents),
     ]);
 
     const upcomingHomework = upcomingHomeworkBase.map((hw) => ({
@@ -1484,6 +1568,7 @@ const getParentDashboard = async (
         upcomingHomework,
         publishedActivities,
         recentNotices,
+        recentPublishedResults,
     };
 };
 

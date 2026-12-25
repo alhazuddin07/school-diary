@@ -17,6 +17,7 @@ import {
     AttendanceSummaryCard,
     EmptyState,
     PublishedActivitiesCard,
+    PublishedResultsCard,
     RecentNoticesCard,
     SectionCard,
     StatCard,
@@ -436,6 +437,8 @@ export default function StudentDashboard({ data }: StudentDashboardProps) {
                     </SectionCard>
                 </div>
             </div>
+
+            <PublishedResultsCard results={data.recentPublishedResults} />
 
             <PublishedActivitiesCard activities={data.publishedActivities} />
 
