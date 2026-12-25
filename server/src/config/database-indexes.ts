@@ -155,8 +155,9 @@ export const createDatabaseIndexes = async (): Promise<void> => {
         ]);
 
         await db.collection(COLLECTIONS.ACTIVITY_PARTICIPANTS).createIndexes([
-            { key: { activityId: 1 } },
-            { key: { studentId: 1 } },
+            { key: { activityId: 1, studentId: 1 }, unique: true },
+            { key: { activityId: 1, status: 1 } },
+            { key: { studentId: 1, status: 1 } },
         ]);
 
         // Notifications

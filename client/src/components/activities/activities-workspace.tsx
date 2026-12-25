@@ -12,14 +12,17 @@ import {
     Search,
     Sparkles,
     Trash2,
+    Users,
     XCircle,
 } from "lucide-react";
 
 import {
     cancelActivity,
+    cancelActivityRegistration,
     fetchActivitiesList,
     fetchActivityFormOptions,
     publishActivity,
+    registerForActivity,
 } from "@/lib/activities-api";
 import {
     ACTIVITY_STATUSES,
@@ -34,6 +37,7 @@ import type { UserRole } from "@/types/dashboard";
 import ActivityDeleteDialog from "./activity-delete-dialog";
 import ActivityDetailsModal from "./activity-details-modal";
 import ActivityFormModal from "./activity-form-modal";
+import ActivityParticipantsModal from "./activity-participants-modal";
 
 interface ActivitiesWorkspaceProps {
     userRole: UserRole;
@@ -77,6 +81,8 @@ export default function ActivitiesWorkspace({
     const [detailsTarget, setDetailsTarget] = useState<ActivityItem | null>(
         null
     );
+    const [participantsTarget, setParticipantsTarget] =
+        useState<ActivityItem | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<ActivityItem | null>(
         null
     );
@@ -169,6 +175,30 @@ export default function ActivitiesWorkspace({
                 err instanceof Error
                     ? err.message
                     : "Failed to cancel activity."
+            );
+        }
+    };
+
+    const handleStudentRegister = async (item: ActivityItem) => {
+        try {
+            await registerForActivity(item.id);
+            handleSuccess(`Registered for "${item.title}".`);
+        } catch (err) {
+            setError(
+                err instanceof Error ? err.message : "Failed to register."
+            );
+        }
+    };
+
+    const handleStudentCancelReg = async (item: ActivityItem) => {
+        try {
+            await cancelActivityRegistration(item.id);
+            handleSuccess(`Cancelled registration for "${item.title}".`);
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Failed to cancel registration."
             );
         }
     };
@@ -366,6 +396,15 @@ export default function ActivitiesWorkspace({
                                                 ]
                                             }
                                         </span>
+                                        {userRole === "student" &&
+                                            item.myRegistration && (
+                                                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold capitalize text-blue-800">
+                                                    {
+                                                        item.myRegistration
+                                                            .status
+                                                    }
+                                                </span>
+                                            )}
                                     </div>
 
                                     <h3 className="mt-2 text-lg font-semibold text-gray-900">
@@ -398,8 +437,60 @@ export default function ActivitiesWorkspace({
                                         Details
                                     </button>
 
+                                    {userRole === "student" &&
+                                        item.status === "published" &&
+                                        item.eventDateKey >=
+                                            new Date()
+                                                .toISOString()
+                                                .slice(0, 10) &&
+                                        (item.myRegistration === null ||
+                                        item.myRegistration === undefined ||
+                                        item.myRegistration.status ===
+                                            "cancelled" ? (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    void handleStudentRegister(
+                                                        item
+                                                    )
+                                                }
+                                                className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                                            >
+                                                {item.myRegistration?.status ===
+                                                "cancelled"
+                                                    ? "Re-register"
+                                                    : "Register"}
+                                            </button>
+                                        ) : item.myRegistration.status ===
+                                          "registered" ? (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    void handleStudentCancelReg(
+                                                        item
+                                                    )
+                                                }
+                                                className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100"
+                                            >
+                                                Cancel Registration
+                                            </button>
+                                        ) : null)}
+
                                     {canManage && (
                                         <>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setParticipantsTarget(item)
+                                                }
+                                                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                                            >
+                                                <Users className="h-3.5 w-3.5" />
+                                                Participants (
+                                                {item.participantCounts
+                                                    ?.registered ?? 0}
+                                                )
+                                            </button>
                                             {item.status === "draft" && (
                                                 <button
                                                     type="button"
@@ -506,7 +597,15 @@ export default function ActivitiesWorkspace({
 
             <ActivityDetailsModal
                 activity={detailsTarget}
+                userRole={userRole}
                 onClose={() => setDetailsTarget(null)}
+                onRegistrationUpdated={handleSuccess}
+            />
+
+            <ActivityParticipantsModal
+                activity={participantsTarget}
+                onClose={() => setParticipantsTarget(null)}
+                onUpdated={() => setRefreshTick((t) => t + 1)}
             />
 
             <ActivityDeleteDialog

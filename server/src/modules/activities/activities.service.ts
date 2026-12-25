@@ -1,4 +1,9 @@
-import { ObjectId, type Document, type Filter } from "mongodb";
+import {
+    MongoServerError,
+    ObjectId,
+    type Document,
+    type Filter,
+} from "mongodb";
 
 import { COLLECTIONS } from "../../config/collections.js";
 import { getCollection } from "../../config/database.js";
@@ -7,18 +12,26 @@ import AppError from "../../utils/app-error.js";
 import {
     ACTIVITY_STATUSES,
     ACTIVITY_TYPES,
+    PARTICIPANT_STATUSES,
     TARGET_AUDIENCES,
     type ActivityClassSummary,
     type ActivityFormOptions,
     type ActivityItem,
+    type ActivityParticipantCounts,
+    type ActivityParticipantDetail,
     type ActivityStatus,
     type ActivityTargetAudience,
     type ActivityType,
     type PaginatedActivitiesResult,
+    type PaginatedParticipantsResult,
+    type ParticipantStatus,
+    type StudentActivityRegistration,
 } from "./activities.types.js";
 import type {
     CreateActivityInput,
     ListActivitiesQuery,
+    ListParticipantsQuery,
+    MarkParticipantAttendanceInput,
     UpdateActivityInput,
 } from "./activities.validation.js";
 
@@ -515,7 +528,10 @@ export const listActivities = async (
         .limit(query.limit)
         .toArray();
 
-    const activities = await enrichActivities(docs);
+    const activities = await attachViewerParticipantData(
+        user,
+        await enrichActivities(docs)
+    );
 
     return {
         activities,
@@ -557,7 +573,10 @@ export const getActivityByIdForUser = async (
         );
     }
 
-    const [enriched] = await enrichActivities([authorizedDoc]);
+    const [enriched] = await attachViewerParticipantData(
+        user,
+        await enrichActivities([authorizedDoc])
+    );
     return enriched;
 };
 
@@ -699,4 +718,573 @@ export const deleteActivity = async (
             activityId: activityObjectId,
         }),
     ]);
+};
+
+const normalizeParticipantStatus = (val: unknown): ParticipantStatus => {
+    return typeof val === "string" &&
+        (PARTICIPANT_STATUSES as readonly string[]).includes(val)
+        ? (val as ParticipantStatus)
+        : "registered";
+};
+
+const mapStudentRegistration = (doc: Document): StudentActivityRegistration => ({
+    id: doc._id.toString(),
+    status: normalizeParticipantStatus(doc.status),
+    registeredAt: toIsoOrNull(doc.registeredAt ?? doc.createdAt),
+    cancelledAt: toIsoOrNull(doc.cancelledAt),
+    attendanceMarkedAt: toIsoOrNull(doc.attendanceMarkedAt),
+});
+
+const attachViewerParticipantData = async (
+    user: AuthenticatedUser,
+    items: ActivityItem[]
+): Promise<ActivityItem[]> => {
+    if (items.length === 0) return items;
+
+    const activityObjectIds = items.map((i) => new ObjectId(i.id));
+    const participantsCol = getCollection(COLLECTIONS.ACTIVITY_PARTICIPANTS);
+
+    if (user.role === "student") {
+        const userObjectId = toObjectId(user.id, "userId");
+        const student = await getCollection(COLLECTIONS.STUDENTS).findOne(
+            { userId: userObjectId, isActive: { $ne: false } },
+            { projection: { _id: 1 } }
+        );
+        if (!student) return items;
+
+        const regs = await participantsCol
+            .find({
+                activityId: { $in: activityObjectIds },
+                studentId: student._id,
+            })
+            .toArray();
+        const regMap = new Map(
+            regs.map((r) => [r.activityId.toString(), mapStudentRegistration(r)])
+        );
+        return items.map((item) => ({
+            ...item,
+            myRegistration: regMap.get(item.id) ?? null,
+        }));
+    }
+
+    if (user.role === "admin" || user.role === "activityCoordinator") {
+        const rows = await participantsCol
+            .aggregate<{ _id: { activityId: ObjectId; status: string }; count: number }>([
+                { $match: { activityId: { $in: activityObjectIds } } },
+                {
+                    $group: {
+                        _id: { activityId: "$activityId", status: "$status" },
+                        count: { $sum: 1 },
+                    },
+                },
+            ])
+            .toArray();
+
+        const countsMap = new Map<string, ActivityParticipantCounts>();
+        for (const id of items.map((i) => i.id)) {
+            countsMap.set(id, {
+                registered: 0,
+                cancelled: 0,
+                attended: 0,
+                absent: 0,
+                total: 0,
+            });
+        }
+        for (const row of rows) {
+            const actId = row._id.activityId.toString();
+            const bucket = countsMap.get(actId);
+            if (!bucket) continue;
+            const st = row._id.status;
+            if (
+                st === "registered" ||
+                st === "cancelled" ||
+                st === "attended" ||
+                st === "absent"
+            ) {
+                bucket[st] += row.count;
+                bucket.total += row.count;
+            }
+        }
+        return items.map((item) => ({
+            ...item,
+            participantCounts: countsMap.get(item.id),
+        }));
+    }
+
+    return items;
+};
+
+const resolveEligibleStudentForActivity = async (
+    userId: string,
+    activity: Document
+): Promise<Document> => {
+    const userObjectId = toObjectId(userId, "userId");
+    const student = await getCollection(COLLECTIONS.STUDENTS).findOne({
+        userId: userObjectId,
+    });
+
+    if (!student || student.isActive === false) {
+        throw new AppError(
+            "An active student profile is required to register for activities.",
+            403
+        );
+    }
+
+    if (activity.status !== "published") {
+        throw new AppError(
+            "Only published activities are open for registration.",
+            400
+        );
+    }
+
+    const audience = normalizeTargetAudience(activity.targetAudience);
+    let eligible = audience === "all" || audience === "students";
+
+    if (audience === "selected_classes") {
+        const classIds: ObjectId[] = Array.isArray(activity.classIds)
+            ? activity.classIds.filter(
+                  (id): id is ObjectId => id instanceof ObjectId
+              )
+            : [];
+        eligible =
+            student.classId instanceof ObjectId &&
+            classIds.some((cid) => cid.equals(student.classId));
+    }
+
+    if (!eligible) {
+        throw new AppError(
+            "You are not eligible to register for this activity.",
+            403
+        );
+    }
+
+    return student;
+};
+
+export const registerForActivity = async (
+    user: AuthenticatedUser,
+    activityId: string
+): Promise<StudentActivityRegistration> => {
+    const activityObjectId = toObjectId(activityId, "activity ID");
+    const activity = await getCollection(COLLECTIONS.ACTIVITIES).findOne({
+        _id: activityObjectId,
+    });
+    if (!activity) {
+        throw new AppError("Activity not found.", 404);
+    }
+
+    const student = await resolveEligibleStudentForActivity(user.id, activity);
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const eventDateKey = toDateKey(activity.eventDateKey ?? activity.date);
+    if (eventDateKey < todayKey) {
+        throw new AppError(
+            "Registration is closed for past activities.",
+            400
+        );
+    }
+
+    const participantsCol = getCollection(COLLECTIONS.ACTIVITY_PARTICIPANTS);
+    const existing = await participantsCol.findOne({
+        activityId: activityObjectId,
+        studentId: student._id,
+    });
+
+    const userObjectId = toObjectId(user.id, "userId");
+    const now = new Date();
+
+    if (existing) {
+        if (existing.status === "registered") {
+            throw new AppError(
+                "You are already registered for this activity.",
+                409
+            );
+        }
+        if (existing.status === "attended" || existing.status === "absent") {
+            throw new AppError(
+                "Attendance has already been marked for this activity.",
+                409
+            );
+        }
+
+        // Re-register a previously cancelled registration
+        await participantsCol.updateOne(
+            { _id: existing._id },
+            {
+                $set: {
+                    status: "registered",
+                    registeredAt: now,
+                    updatedAt: now,
+                },
+                $unset: { cancelledAt: "" },
+                $push: {
+                    history: {
+                        action: "re-registered",
+                        status: "registered",
+                        actorId: userObjectId,
+                        timestamp: now,
+                    },
+                } as Document,
+            }
+        );
+
+        const updated = await participantsCol.findOne({ _id: existing._id });
+        return mapStudentRegistration(updated ?? existing);
+    }
+
+    try {
+        const result = await participantsCol.insertOne({
+            activityId: activityObjectId,
+            studentId: student._id,
+            status: "registered",
+            registeredAt: now,
+            createdAt: now,
+            updatedAt: now,
+            history: [
+                {
+                    action: "registered",
+                    status: "registered",
+                    actorId: userObjectId,
+                    timestamp: now,
+                },
+            ],
+        });
+
+        const created = await participantsCol.findOne({
+            _id: result.insertedId,
+        });
+        return mapStudentRegistration(created!);
+    } catch (error) {
+        if (error instanceof MongoServerError && error.code === 11000) {
+            throw new AppError(
+                "You are already registered for this activity.",
+                409
+            );
+        }
+        throw error;
+    }
+};
+
+export const cancelRegistration = async (
+    user: AuthenticatedUser,
+    activityId: string
+): Promise<StudentActivityRegistration> => {
+    const activityObjectId = toObjectId(activityId, "activity ID");
+    const activity = await getCollection(COLLECTIONS.ACTIVITIES).findOne({
+        _id: activityObjectId,
+    });
+    if (!activity) {
+        throw new AppError("Activity not found.", 404);
+    }
+
+    if (activity.status !== "published") {
+        throw new AppError(
+            "Cannot cancel registration for an activity that is not published.",
+            400
+        );
+    }
+
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const eventDateKey = toDateKey(activity.eventDateKey ?? activity.date);
+    if (eventDateKey < todayKey) {
+        throw new AppError(
+            "Cannot cancel registration after the activity date has passed.",
+            400
+        );
+    }
+
+    const userObjectId = toObjectId(user.id, "userId");
+    const student = await getCollection(COLLECTIONS.STUDENTS).findOne({
+        userId: userObjectId,
+    });
+    if (!student || student.isActive === false) {
+        throw new AppError(
+            "An active student profile is required to cancel registration.",
+            403
+        );
+    }
+
+    const participantsCol = getCollection(COLLECTIONS.ACTIVITY_PARTICIPANTS);
+    const existing = await participantsCol.findOne({
+        activityId: activityObjectId,
+        studentId: student._id,
+    });
+
+    if (!existing) {
+        throw new AppError(
+            "You are not registered for this activity.",
+            404
+        );
+    }
+
+    if (existing.status === "cancelled") {
+        throw new AppError("Registration is already cancelled.", 400);
+    }
+
+    if (existing.status === "attended" || existing.status === "absent") {
+        throw new AppError(
+            "Cannot cancel registration after attendance has been marked.",
+            400
+        );
+    }
+
+    const now = new Date();
+    await participantsCol.updateOne(
+        { _id: existing._id },
+        {
+            $set: {
+                status: "cancelled",
+                cancelledAt: now,
+                updatedAt: now,
+            },
+            $push: {
+                history: {
+                    action: "cancelled",
+                    status: "cancelled",
+                    actorId: userObjectId,
+                    timestamp: now,
+                },
+            } as Document,
+        }
+    );
+
+    const updated = await participantsCol.findOne({ _id: existing._id });
+    return mapStudentRegistration(updated ?? existing);
+};
+
+const buildParticipantPipeline = (
+    activityObjectId: ObjectId,
+    query?: ListParticipantsQuery
+): Document[] => {
+    const pipeline: Document[] = [
+        { $match: { activityId: activityObjectId } },
+        {
+            $lookup: {
+                from: COLLECTIONS.STUDENTS,
+                localField: "studentId",
+                foreignField: "_id",
+                as: "studentDoc",
+            },
+        },
+        { $unwind: { path: "$studentDoc", preserveNullAndEmptyArrays: true } },
+        {
+            $lookup: {
+                from: COLLECTIONS.USERS,
+                localField: "studentDoc.userId",
+                foreignField: "_id",
+                pipeline: [{ $project: { _id: 1, name: 1 } }],
+                as: "studentUser",
+            },
+        },
+        { $unwind: { path: "$studentUser", preserveNullAndEmptyArrays: true } },
+        {
+            $lookup: {
+                from: COLLECTIONS.CLASSES,
+                localField: "studentDoc.classId",
+                foreignField: "_id",
+                pipeline: [{ $project: { _id: 1, name: 1 } }],
+                as: "classDoc",
+            },
+        },
+        { $unwind: { path: "$classDoc", preserveNullAndEmptyArrays: true } },
+        {
+            $lookup: {
+                from: COLLECTIONS.SECTIONS,
+                localField: "studentDoc.sectionId",
+                foreignField: "_id",
+                pipeline: [{ $project: { _id: 1, name: 1 } }],
+                as: "sectionDoc",
+            },
+        },
+        { $unwind: { path: "$sectionDoc", preserveNullAndEmptyArrays: true } },
+        {
+            $lookup: {
+                from: COLLECTIONS.USERS,
+                localField: "attendanceMarkedBy",
+                foreignField: "_id",
+                pipeline: [{ $project: { _id: 1, name: 1 } }],
+                as: "markerUser",
+            },
+        },
+        { $unwind: { path: "$markerUser", preserveNullAndEmptyArrays: true } },
+    ];
+
+    if (query) {
+        const postMatch: Filter<Document> = {};
+        if (query.status !== "all") {
+            postMatch.status = query.status;
+        }
+        if (query.search) {
+            const regex = new RegExp(escapeRegex(query.search), "i");
+            postMatch.$or = [
+                { "studentUser.name": regex },
+                { "studentDoc.studentId": regex },
+            ];
+        }
+        if (Object.keys(postMatch).length > 0) {
+            pipeline.push({ $match: postMatch });
+        }
+    }
+
+    return pipeline;
+};
+
+const mapParticipantDoc = (doc: Document): ActivityParticipantDetail => ({
+    id: doc._id.toString(),
+    activityId: doc.activityId.toString(),
+    studentId: doc.studentId.toString(),
+    studentCode: String(doc.studentDoc?.studentId ?? ""),
+    studentName: String(doc.studentUser?.name ?? "Unknown Student"),
+    rollNumber:
+        typeof doc.studentDoc?.rollNumber === "number"
+            ? doc.studentDoc.rollNumber
+            : 0,
+    className:
+        typeof doc.classDoc?.name === "string" ? doc.classDoc.name : null,
+    sectionName:
+        typeof doc.sectionDoc?.name === "string" ? doc.sectionDoc.name : null,
+    status: normalizeParticipantStatus(doc.status),
+    registeredAt: toIsoOrNull(doc.registeredAt ?? doc.createdAt),
+    cancelledAt: toIsoOrNull(doc.cancelledAt),
+    attendanceMarkedAt: toIsoOrNull(doc.attendanceMarkedAt),
+    attendanceMarkedByName:
+        typeof doc.markerUser?.name === "string" ? doc.markerUser.name : null,
+});
+
+export const listActivityParticipants = async (
+    user: AuthenticatedUser,
+    activityId: string,
+    query: ListParticipantsQuery
+): Promise<PaginatedParticipantsResult> => {
+    await verifyActivityOwnership(user, activityId);
+
+    const activityObjectId = toObjectId(activityId, "activity ID");
+    const participantsCol = getCollection(COLLECTIONS.ACTIVITY_PARTICIPANTS);
+
+    const [statusRows, countRows, docs] = await Promise.all([
+        participantsCol
+            .aggregate<{ _id: string; count: number }>([
+                { $match: { activityId: activityObjectId } },
+                { $group: { _id: "$status", count: { $sum: 1 } } },
+            ])
+            .toArray(),
+        participantsCol
+            .aggregate<{ total: number }>([
+                ...buildParticipantPipeline(activityObjectId, query),
+                { $count: "total" },
+            ])
+            .toArray(),
+        participantsCol
+            .aggregate([
+                ...buildParticipantPipeline(activityObjectId, query),
+                { $sort: { registeredAt: -1, _id: -1 } },
+                { $skip: (query.page - 1) * query.limit },
+                { $limit: query.limit },
+            ])
+            .toArray(),
+    ]);
+
+    const counts: ActivityParticipantCounts = {
+        registered: 0,
+        cancelled: 0,
+        attended: 0,
+        absent: 0,
+        total: 0,
+    };
+    for (const row of statusRows) {
+        if (
+            row._id === "registered" ||
+            row._id === "cancelled" ||
+            row._id === "attended" ||
+            row._id === "absent"
+        ) {
+            counts[row._id] = row.count;
+            counts.total += row.count;
+        }
+    }
+
+    const total = countRows[0]?.total ?? 0;
+    const totalPages = Math.ceil(total / query.limit);
+
+    return {
+        participants: docs.map(mapParticipantDoc),
+        counts,
+        pagination: {
+            page: query.page,
+            limit: query.limit,
+            total,
+            totalPages,
+        },
+    };
+};
+
+export const markParticipantAttendance = async (
+    user: AuthenticatedUser,
+    activityId: string,
+    participantId: string,
+    input: MarkParticipantAttendanceInput
+): Promise<ActivityParticipantDetail> => {
+    const activity = await verifyActivityOwnership(user, activityId);
+
+    if (activity.status === "draft" || activity.status === "cancelled") {
+        throw new AppError(
+            "Cannot mark attendance for a draft or cancelled activity.",
+            400
+        );
+    }
+
+    const activityObjectId = toObjectId(activityId, "activity ID");
+    const participantObjectId = toObjectId(participantId, "participant ID");
+    const participantsCol = getCollection(COLLECTIONS.ACTIVITY_PARTICIPANTS);
+
+    const existing = await participantsCol.findOne({
+        _id: participantObjectId,
+        activityId: activityObjectId,
+    });
+
+    if (!existing) {
+        throw new AppError("Participant record not found for this activity.", 404);
+    }
+
+    if (existing.status === "cancelled") {
+        throw new AppError(
+            "Cannot mark attendance for a cancelled registration.",
+            400
+        );
+    }
+
+    const userObjectId = toObjectId(user.id, "userId");
+    const now = new Date();
+
+    await participantsCol.updateOne(
+        { _id: participantObjectId },
+        {
+            $set: {
+                status: input.status,
+                attendanceMarkedBy: userObjectId,
+                attendanceMarkedAt: now,
+                updatedAt: now,
+            },
+            $push: {
+                history: {
+                    action: "attendance_marked",
+                    status: input.status,
+                    actorId: userObjectId,
+                    timestamp: now,
+                },
+            } as Document,
+        }
+    );
+
+    const docs = await participantsCol
+        .aggregate([
+            { $match: { _id: participantObjectId } },
+            ...buildParticipantPipeline(activityObjectId).slice(1),
+        ])
+        .toArray();
+
+    if (docs.length === 0) {
+        throw new AppError("Participant record not found.", 404);
+    }
+
+    return mapParticipantDoc(docs[0]);
 };

@@ -1,9 +1,13 @@
 import type {
     ActivityFormOptions,
     ActivityItem,
+    ActivityParticipantDetail,
     CreateActivityPayload,
     ListActivitiesParams,
     PaginatedActivitiesResponse,
+    PaginatedParticipantsResponse,
+    ParticipantStatus,
+    StudentActivityRegistration,
     UpdateActivityPayload,
 } from "@/types/activities";
 
@@ -105,4 +109,60 @@ export function deleteActivity(id: string): Promise<void> {
     return requestActivitiesApi<void>(`/${encodeURIComponent(id)}`, {
         method: "DELETE",
     });
+}
+
+export function registerForActivity(
+    activityId: string
+): Promise<StudentActivityRegistration> {
+    return requestActivitiesApi<StudentActivityRegistration>(
+        `/${encodeURIComponent(activityId)}/register`,
+        {
+            method: "POST",
+        }
+    );
+}
+
+export function cancelActivityRegistration(
+    activityId: string
+): Promise<StudentActivityRegistration> {
+    return requestActivitiesApi<StudentActivityRegistration>(
+        `/${encodeURIComponent(activityId)}/cancel-registration`,
+        {
+            method: "PATCH",
+        }
+    );
+}
+
+export function fetchActivityParticipants(
+    activityId: string,
+    params: {
+        search?: string;
+        status?: "all" | ParticipantStatus;
+        page?: number;
+        limit?: number;
+    }
+): Promise<PaginatedParticipantsResponse> {
+    const sp = new URLSearchParams();
+    if (params.search) sp.set("search", params.search);
+    if (params.status) sp.set("status", params.status);
+    if (params.page) sp.set("page", String(params.page));
+    if (params.limit) sp.set("limit", String(params.limit));
+    const qs = sp.toString();
+    return requestActivitiesApi<PaginatedParticipantsResponse>(
+        `/${encodeURIComponent(activityId)}/participants${qs ? `?${qs}` : ""}`
+    );
+}
+
+export function markActivityParticipantAttendance(
+    activityId: string,
+    participantId: string,
+    status: "attended" | "absent"
+): Promise<ActivityParticipantDetail> {
+    return requestActivitiesApi<ActivityParticipantDetail>(
+        `/${encodeURIComponent(activityId)}/participants/${encodeURIComponent(participantId)}/attendance`,
+        {
+            method: "PATCH",
+            body: JSON.stringify({ status }),
+        }
+    );
 }

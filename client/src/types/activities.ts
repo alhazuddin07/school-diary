@@ -47,6 +47,58 @@ export const ACTIVITY_STATUSES = [
 
 export type ActivityStatus = (typeof ACTIVITY_STATUSES)[number];
 
+export const PARTICIPANT_STATUSES = [
+    "registered",
+    "cancelled",
+    "attended",
+    "absent",
+] as const;
+
+export type ParticipantStatus = (typeof PARTICIPANT_STATUSES)[number];
+
+export interface StudentActivityRegistration {
+    id: string;
+    status: ParticipantStatus;
+    registeredAt: string | null;
+    cancelledAt: string | null;
+    attendanceMarkedAt: string | null;
+}
+
+export interface ActivityParticipantCounts {
+    registered: number;
+    cancelled: number;
+    attended: number;
+    absent: number;
+    total: number;
+}
+
+export interface ActivityParticipantDetail {
+    id: string;
+    activityId: string;
+    studentId: string;
+    studentCode: string;
+    studentName: string;
+    rollNumber: number;
+    className: string | null;
+    sectionName: string | null;
+    status: ParticipantStatus;
+    registeredAt: string | null;
+    cancelledAt: string | null;
+    attendanceMarkedAt: string | null;
+    attendanceMarkedByName: string | null;
+}
+
+export interface PaginatedParticipantsResponse {
+    participants: ActivityParticipantDetail[];
+    counts: ActivityParticipantCounts;
+    pagination: {
+        page: number;
+        limit: number;
+        total: number;
+        totalPages: number;
+    };
+}
+
 export interface ActivityClassSummary {
     id: string;
     name: string;
@@ -69,6 +121,8 @@ export interface ActivityItem {
     status: ActivityStatus;
     createdBy: string;
     createdByName: string | null;
+    myRegistration?: StudentActivityRegistration | null;
+    participantCounts?: ActivityParticipantCounts;
     createdAt: string | null;
     updatedAt: string | null;
 }

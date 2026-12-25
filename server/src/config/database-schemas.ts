@@ -361,7 +361,25 @@ const schemas: Record<string, Document> = {
             activityId: objectId,
             studentId: objectId,
             status: {
-                enum: ["registered", "attended", "absent"],
+                enum: ["registered", "cancelled", "attended", "absent"],
+            },
+            registeredAt: date,
+            cancelledAt: date,
+            attendanceMarkedBy: objectId,
+            attendanceMarkedAt: date,
+            createdAt: date,
+            updatedAt: date,
+            history: {
+                bsonType: "array",
+                items: {
+                    bsonType: "object",
+                    properties: {
+                        action: string,
+                        status: string,
+                        actorId: objectId,
+                        timestamp: date,
+                    },
+                },
             },
         },
     },

@@ -55,4 +55,28 @@ router.delete(
     activitiesController.deleteActivity
 );
 
+router.post(
+    "/:id/register",
+    requireRole("student"),
+    activitiesController.registerForActivity
+);
+
+router.patch(
+    "/:id/cancel-registration",
+    requireRole("student"),
+    activitiesController.cancelRegistration
+);
+
+router.get(
+    "/:id/participants",
+    requireRole("admin", "activityCoordinator"),
+    activitiesController.listActivityParticipants
+);
+
+router.patch(
+    "/:id/participants/:participantId/attendance",
+    requireRole("admin", "activityCoordinator"),
+    activitiesController.markParticipantAttendance
+);
+
 export default router;

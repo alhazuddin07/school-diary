@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
     ACTIVITY_STATUSES,
     ACTIVITY_TYPES,
+    PARTICIPANT_STATUSES,
     TARGET_AUDIENCES,
 } from "./activities.types.js";
 
@@ -12,6 +13,13 @@ export const activityObjectIdSchema = z
     .trim()
     .refine((val) => ObjectId.isValid(val), {
         message: "Invalid activity ID format.",
+    });
+
+export const participantObjectIdSchema = z
+    .string()
+    .trim()
+    .refine((val) => ObjectId.isValid(val), {
+        message: "Invalid participant ID format.",
     });
 
 const classIdSchema = z
@@ -164,6 +172,27 @@ export const listActivitiesQuerySchema = z.object({
     sortOrder: z.enum(["asc", "desc"]).default("asc"),
 });
 
+export const listParticipantsQuerySchema = z.object({
+    search: z
+        .string()
+        .trim()
+        .optional()
+        .transform((val) => (val && val.length > 0 ? val : undefined)),
+    status: z.enum(["all", ...PARTICIPANT_STATUSES]).default("all"),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(10),
+});
+
+export const markParticipantAttendanceSchema = z.object({
+    status: z.enum(["attended", "absent"], {
+        message: "Attendance status must be attended or absent.",
+    }),
+});
+
 export type CreateActivityInput = z.infer<typeof createActivitySchema>;
 export type UpdateActivityInput = z.infer<typeof updateActivitySchema>;
 export type ListActivitiesQuery = z.infer<typeof listActivitiesQuerySchema>;
+export type ListParticipantsQuery = z.infer<typeof listParticipantsQuerySchema>;
+export type MarkParticipantAttendanceInput = z.infer<
+    typeof markParticipantAttendanceSchema
+>;

@@ -1,23 +1,83 @@
 "use client";
 
+import { useState } from "react";
 import { Calendar, Clock, MapPin, Users, X } from "lucide-react";
 
+import {
+    cancelActivityRegistration,
+    registerForActivity,
+} from "@/lib/activities-api";
 import {
     ACTIVITY_TYPE_LABELS,
     TARGET_AUDIENCE_LABELS,
     type ActivityItem,
 } from "@/types/activities";
+import type { UserRole } from "@/types/dashboard";
 
 interface ActivityDetailsModalProps {
     activity: ActivityItem | null;
+    userRole: UserRole;
     onClose: () => void;
+    onRegistrationUpdated?: (message: string) => void;
 }
 
 export default function ActivityDetailsModal({
     activity,
+    userRole,
     onClose,
+    onRegistrationUpdated,
 }: ActivityDetailsModalProps) {
+    const [isProcessing, setIsProcessing] = useState(false);
+    const [actionError, setActionError] = useState<string | null>(null);
+
     if (!activity) return null;
+
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const isUpcomingOrToday = activity.eventDateKey >= todayKey;
+    const isStudentEligible =
+        userRole === "student" &&
+        activity.status === "published" &&
+        isUpcomingOrToday &&
+        (activity.targetAudience === "all" ||
+            activity.targetAudience === "students" ||
+            activity.targetAudience === "selected_classes");
+    const regStatus = activity.myRegistration?.status ?? null;
+
+    const handleRegister = async () => {
+        try {
+            setIsProcessing(true);
+            setActionError(null);
+            await registerForActivity(activity.id);
+            onRegistrationUpdated?.(`Registered for "${activity.title}".`);
+            onClose();
+        } catch (err) {
+            setActionError(
+                err instanceof Error ? err.message : "Failed to register."
+            );
+        } finally {
+            setIsProcessing(false);
+        }
+    };
+
+    const handleCancelRegistration = async () => {
+        try {
+            setIsProcessing(true);
+            setActionError(null);
+            await cancelActivityRegistration(activity.id);
+            onRegistrationUpdated?.(
+                `Cancelled registration for "${activity.title}".`
+            );
+            onClose();
+        } catch (err) {
+            setActionError(
+                err instanceof Error
+                    ? err.message
+                    : "Failed to cancel registration."
+            );
+        } finally {
+            setIsProcessing(false);
+        }
+    };
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4">
@@ -96,9 +156,51 @@ export default function ActivityDetailsModal({
                             Organized by: {activity.createdByName}
                         </p>
                     )}
+
+                    {userRole === "student" && activity.myRegistration && (
+                        <div className="rounded-lg border border-blue-100 bg-blue-50/50 p-3 text-xs text-blue-900">
+                            Registration Status:{" "}
+                            <span className="font-semibold capitalize">
+                                {activity.myRegistration.status}
+                            </span>
+                        </div>
+                    )}
+
+                    {actionError && (
+                        <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+                            {actionError}
+                        </div>
+                    )}
                 </div>
 
-                <div className="mt-6 flex justify-end border-t border-gray-200 pt-4">
+                <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-gray-200 pt-4">
+                    {isStudentEligible &&
+                        (regStatus === null || regStatus === "cancelled") && (
+                            <button
+                                type="button"
+                                disabled={isProcessing}
+                                onClick={() => void handleRegister()}
+                                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                            >
+                                {isProcessing
+                                    ? "Processing..."
+                                    : regStatus === "cancelled"
+                                      ? "Re-register"
+                                      : "Register"}
+                            </button>
+                        )}
+                    {isStudentEligible && regStatus === "registered" && (
+                        <button
+                            type="button"
+                            disabled={isProcessing}
+                            onClick={() => void handleCancelRegistration()}
+                            className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                        >
+                            {isProcessing
+                                ? "Processing..."
+                                : "Cancel Registration"}
+                        </button>
+                    )}
                     <button
                         type="button"
                         onClick={onClose}
