@@ -92,6 +92,35 @@ export const listHomework = async (
     }
 };
 
+export const getHomeworkById = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        if (!req.user) {
+            return next(new AppError("Authentication required.", 401));
+        }
+
+        const parsedId = homeworkObjectIdSchema.safeParse(req.params.id);
+        if (!parsedId.success) {
+            return next(new AppError("Invalid homework ID format.", 400));
+        }
+
+        const hw = await homeworkService.getHomeworkById(
+            req.user,
+            parsedId.data
+        );
+
+        res.status(200).json({
+            success: true,
+            data: hw,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 export const updateHomework = async (
     req: Request,
     res: Response,

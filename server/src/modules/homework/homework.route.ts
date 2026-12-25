@@ -19,6 +19,12 @@ router.get(
     homeworkController.listHomework
 );
 
+router.get(
+    "/:id",
+    requireRole("admin", "teacher", "parent", "student"),
+    homeworkController.getHomeworkById
+);
+
 router.post(
     "/",
     requireRole("admin", "teacher"),

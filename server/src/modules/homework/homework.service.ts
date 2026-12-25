@@ -353,7 +353,10 @@ const mapHomeworkDoc = (doc: Document): HomeworkItem => {
     };
 };
 
-export const getHomeworkById = async (id: string): Promise<HomeworkItem> => {
+export const getHomeworkById = async (
+    user: AuthenticatedUser,
+    id: string
+): Promise<HomeworkItem> => {
     const homeworkObjectId = toObjectId(id, "homework ID");
     const docs = await getCollection(COLLECTIONS.HOMEWORK)
         .aggregate([
@@ -366,7 +369,79 @@ export const getHomeworkById = async (id: string): Promise<HomeworkItem> => {
         throw new AppError("Homework not found.", 404);
     }
 
-    return mapHomeworkDoc(docs[0]);
+    const hw = docs[0];
+
+    if (user.role === "teacher") {
+        const profile = await getTeacherProfileForUser(user.id);
+        if (!profile || !profile.isActive) {
+            throw new AppError(
+                "Active teacher profile is required to view homework.",
+                403
+            );
+        }
+
+        const isOwner =
+            hw.teacherId instanceof ObjectId &&
+            hw.teacherId.equals(profile._id);
+
+        if (!isOwner) {
+            throw new AppError(
+                "You do not have permission to view this homework.",
+                403
+            );
+        }
+
+        await ensureTeacherAssignedToCombo(
+            profile._id,
+            hw.classId as ObjectId,
+            hw.sectionId as ObjectId,
+            hw.subjectId as ObjectId
+        );
+    } else if (user.role === "student") {
+        const student = await getActiveStudentForUser(user.id);
+        if (!student) {
+            throw new AppError(
+                "Active student profile is required to view homework.",
+                403
+            );
+        }
+
+        if (
+            !(hw.classId instanceof ObjectId) ||
+            !(hw.sectionId instanceof ObjectId) ||
+            !(student.classId instanceof ObjectId) ||
+            !(student.sectionId instanceof ObjectId) ||
+            !hw.classId.equals(student.classId) ||
+            !hw.sectionId.equals(student.sectionId)
+        ) {
+            throw new AppError(
+                "You can only view homework assigned to your class and section.",
+                403
+            );
+        }
+    } else if (user.role === "parent") {
+        const children = await getParentLinkedChildren(user.id);
+        const isLinkedChildHomework = children.some(
+            (child) =>
+                hw.classId instanceof ObjectId &&
+                hw.sectionId instanceof ObjectId &&
+                child.classId instanceof ObjectId &&
+                child.sectionId instanceof ObjectId &&
+                hw.classId.equals(child.classId) &&
+                hw.sectionId.equals(child.sectionId)
+        );
+
+        if (!isLinkedChildHomework) {
+            throw new AppError(
+                "You do not have access to this homework.",
+                403
+            );
+        }
+    } else if (user.role !== "admin") {
+        throw new AppError("You do not have access to this homework.", 403);
+    }
+
+    return mapHomeworkDoc(hw);
 };
 
 export const createHomework = async (
@@ -432,7 +507,7 @@ export const createHomework = async (
         updatedAt: now,
     });
 
-    return getHomeworkById(result.insertedId.toString());
+    return getHomeworkById(user, result.insertedId.toString());
 };
 
 export const updateHomework = async (
@@ -526,7 +601,7 @@ export const updateHomework = async (
         { $set: updateFields }
     );
 
-    return getHomeworkById(id);
+    return getHomeworkById(user, id);
 };
 
 export const deleteHomework = async (
