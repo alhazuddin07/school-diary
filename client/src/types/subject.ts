@@ -1,8 +1,16 @@
+export interface SubjectClassSummary {
+    id: string;
+    name: string;
+    academicYear: string;
+}
+
 export interface SubjectItem {
     id: string;
     name: string;
     code: string;
     isActive: boolean;
+    classIds: string[];
+    classes: SubjectClassSummary[];
     assignmentCount: number;
     createdAt: string | null;
     updatedAt: string | null;
@@ -32,6 +40,7 @@ export interface UpdateSubjectPayload {
 
 export interface ListSubjectsParams {
     search?: string;
+    classId?: string;
     status?: "all" | "active" | "inactive";
     page?: number;
     limit?: number;

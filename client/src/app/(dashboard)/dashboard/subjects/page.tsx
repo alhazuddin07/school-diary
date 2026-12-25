@@ -13,7 +13,9 @@ import {
 
 import SubjectFormModal from "@/components/subjects/subject-form-modal";
 import SubjectStatusDialog from "@/components/subjects/subject-status-dialog";
+import { fetchClasses } from "@/lib/classes-api";
 import { fetchSubjects } from "@/lib/subjects-api";
+import type { ClassItem } from "@/types/academic";
 import type {
     ListSubjectsParams,
     SubjectItem,
@@ -22,6 +24,8 @@ import type {
 
 export default function SubjectsPage() {
     const [subjects, setSubjects] = useState<SubjectItem[]>([]);
+    const [classes, setClasses] = useState<ClassItem[]>([]);
+    const [isLoadingClasses, setIsLoadingClasses] = useState(true);
     const [pagination, setPagination] = useState<SubjectPaginationMeta>({
         page: 1,
         limit: 10,
@@ -31,6 +35,7 @@ export default function SubjectsPage() {
 
     const [searchInput, setSearchInput] = useState("");
     const [appliedSearch, setAppliedSearch] = useState("");
+    const [classFilter, setClassFilter] = useState("");
     const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
     const [sortBy, setSortBy] = useState<ListSubjectsParams["sortBy"]>("name");
     const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
@@ -50,8 +55,38 @@ export default function SubjectsPage() {
     useEffect(() => {
         let isCancelled = false;
 
+        fetchClasses({
+            status: "active",
+            page: 1,
+            limit: 100,
+            sortBy: "name",
+            sortOrder: "asc",
+        })
+            .then((result) => {
+                if (!isCancelled) {
+                    setClasses(result.classes);
+                }
+            })
+            .catch(() => {
+                // Non-blocking: class dropdown/badges degrade gracefully
+            })
+            .finally(() => {
+                if (!isCancelled) {
+                    setIsLoadingClasses(false);
+                }
+            });
+
+        return () => {
+            isCancelled = true;
+        };
+    }, []);
+
+    useEffect(() => {
+        let isCancelled = false;
+
         fetchSubjects({
             search: appliedSearch || undefined,
+            classId: classFilter || undefined,
             status: statusFilter,
             page,
             limit: 10,
@@ -83,7 +118,7 @@ export default function SubjectsPage() {
         return () => {
             isCancelled = true;
         };
-    }, [appliedSearch, statusFilter, page, sortBy, sortOrder, refreshKey]);
+    }, [appliedSearch, classFilter, statusFilter, page, sortBy, sortOrder, refreshKey]);
 
     const handleSearchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -156,7 +191,7 @@ export default function SubjectsPage() {
                 <div className="grid gap-3 md:grid-cols-12">
                     <form
                         onSubmit={handleSearchSubmit}
-                        className="flex gap-2 md:col-span-6"
+                        className="flex gap-2 md:col-span-5"
                     >
                         <div className="relative flex-1">
                             <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-gray-400" />
@@ -178,9 +213,30 @@ export default function SubjectsPage() {
 
                     <div className="md:col-span-3">
                         <select
+                            aria-label="Filter by class"
+                            value={classFilter}
+                            onChange={(e) => {
+                                setIsLoading(true);
+                                setClassFilter(e.target.value);
+                                setPage(1);
+                            }}
+                            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-blue-500"
+                        >
+                            <option value="">All Classes</option>
+                            {classes.map((cls) => (
+                                <option key={cls.id} value={cls.id}>
+                                    {cls.name} ({cls.academicYear})
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="md:col-span-2">
+                        <select
                             aria-label="Filter by status"
                             value={statusFilter}
                             onChange={(e) => {
+                                setIsLoading(true);
                                 setStatusFilter(
                                     e.target.value as "all" | "active" | "inactive"
                                 );
@@ -194,12 +250,13 @@ export default function SubjectsPage() {
                         </select>
                     </div>
 
-                    <div className="md:col-span-3">
+                    <div className="md:col-span-2">
                         <select
                             aria-label="Sort subjects"
                             value={`${sortBy}:${sortOrder}`}
                             onChange={(e) => {
                                 const [field, order] = e.target.value.split(":");
+                                setIsLoading(true);
                                 setSortBy(field as ListSubjectsParams["sortBy"]);
                                 setSortOrder(order as "asc" | "desc");
                                 setPage(1);
@@ -238,6 +295,7 @@ export default function SubjectsPage() {
                                 <tr>
                                     <th className="px-4 py-3.5">Subject Name</th>
                                     <th className="px-4 py-3.5">Code</th>
+                                    <th className="px-4 py-3.5">Assigned Classes</th>
                                     <th className="px-4 py-3.5">Assignments</th>
                                     <th className="px-4 py-3.5">Status</th>
                                     <th className="px-4 py-3.5 text-right">Actions</th>
@@ -251,6 +309,24 @@ export default function SubjectsPage() {
                                         </td>
                                         <td className="px-4 py-3.5 font-mono text-xs text-gray-700">
                                             {subject.code}
+                                        </td>
+                                        <td className="px-4 py-3.5">
+                                            {subject.classes.length === 0 ? (
+                                                <span className="text-xs text-gray-400">
+                                                    No classes assigned
+                                                </span>
+                                            ) : (
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    {subject.classes.map((cls) => (
+                                                        <span
+                                                            key={cls.id}
+                                                            className="inline-flex rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700"
+                                                        >
+                                                            {cls.name}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="px-4 py-3.5 text-gray-700">
                                             {subject.assignmentCount}
@@ -316,7 +392,10 @@ export default function SubjectsPage() {
                         <div className="flex items-center gap-2">
                             <button
                                 type="button"
-                                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                onClick={() => {
+                                    setIsLoading(true);
+                                    setPage((p) => Math.max(1, p - 1));
+                                }}
                                 disabled={pagination.page <= 1}
                                 className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
                             >
@@ -325,11 +404,12 @@ export default function SubjectsPage() {
                             </button>
                             <button
                                 type="button"
-                                onClick={() =>
+                                onClick={() => {
+                                    setIsLoading(true);
                                     setPage((p) =>
                                         Math.min(pagination.totalPages, p + 1)
-                                    )
-                                }
+                                    );
+                                }}
                                 disabled={pagination.page >= pagination.totalPages}
                                 className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
                             >
@@ -345,6 +425,8 @@ export default function SubjectsPage() {
                 isOpen={isFormOpen}
                 mode={formMode}
                 initialSubject={editingSubject}
+                classes={classes}
+                isLoadingClasses={isLoadingClasses}
                 onClose={() => setIsFormOpen(false)}
                 onSuccess={handleMutationSuccess}
             />

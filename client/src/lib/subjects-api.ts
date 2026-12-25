@@ -46,6 +46,7 @@ export function fetchSubjects(
     const searchParams = new URLSearchParams();
 
     if (params.search) searchParams.set("search", params.search);
+    if (params.classId) searchParams.set("classId", params.classId);
     if (params.status) searchParams.set("status", params.status);
     if (params.page) searchParams.set("page", String(params.page));
     if (params.limit) searchParams.set("limit", String(params.limit));
@@ -85,4 +86,17 @@ export function updateSubjectStatus(
         method: "PATCH",
         body: JSON.stringify({ isActive }),
     });
+}
+
+export function assignSubjectClasses(
+    id: string,
+    classIds: string[]
+): Promise<SubjectItem> {
+    return requestSubjectApi<SubjectItem>(
+        `/${encodeURIComponent(id)}/classes`,
+        {
+            method: "PATCH",
+            body: JSON.stringify({ classIds }),
+        }
+    );
 }
