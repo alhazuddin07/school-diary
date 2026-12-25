@@ -1173,6 +1173,32 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
     const { startOfToday } = getTodayRange();
     const todayKey = getDhakaDateKey();
 
+    const hasClassId = student.classId instanceof ObjectId;
+    const hasSectionId = student.sectionId instanceof ObjectId;
+
+    // Diary, homework, timetable, and teacher-assignment records are
+    // section-scoped, so they require both IDs. Exams may be class-wide
+    // (no section), matching the student exam-list visibility rules.
+    const classSectionFilter: Filter<Document> | null =
+        hasClassId && hasSectionId
+            ? { classId: student.classId, sectionId: student.sectionId }
+            : null;
+
+    const upcomingExamFilter: Filter<Document> | null = !hasClassId
+        ? null
+        : {
+              status: { $in: ["scheduled", "published"] },
+              classId: student.classId,
+              $or: hasSectionId
+                  ? [
+                        { sectionId: { $exists: false } },
+                        { sectionId: null },
+                        { sectionId: student.sectionId },
+                    ]
+                  : [{ sectionId: { $exists: false } }, { sectionId: null }],
+              endDate: { $gte: startOfToday },
+          };
+
     const [
         userDoc,
         studentClassMap,
@@ -1201,29 +1227,34 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
             .sort({ date: -1, createdAt: -1 })
             .limit(7)
             .toArray(),
-        getCollection(COLLECTIONS.DAILY_DIARIES)
-            .find({ classId: student.classId, sectionId: student.sectionId })
-            .sort({ date: -1, createdAt: -1 })
-            .limit(5)
-            .toArray(),
-        getCollection(COLLECTIONS.HOMEWORK)
-            .find({ classId: student.classId, sectionId: student.sectionId })
-            .sort({ dueDate: -1 })
-            .toArray(),
+        classSectionFilter
+            ? getCollection(COLLECTIONS.DAILY_DIARIES)
+                  .find(classSectionFilter)
+                  .sort({ date: -1, createdAt: -1 })
+                  .limit(5)
+                  .toArray()
+            : Promise.resolve([]),
+        classSectionFilter
+            ? getCollection(COLLECTIONS.HOMEWORK)
+                  .find(classSectionFilter)
+                  .sort({ dueDate: -1 })
+                  .toArray()
+            : Promise.resolve([]),
         getCollection(COLLECTIONS.HOMEWORK_SUBMISSIONS)
             .find({ studentId: student._id })
             .toArray(),
-        getCollection(COLLECTIONS.EXAMS)
-            .find({
-                classId: student.classId,
-                endDate: { $gte: startOfToday },
-            })
-            .sort({ startDate: 1 })
-            .limit(5)
-            .toArray(),
-        getCollection(COLLECTIONS.TEACHER_ASSIGNMENTS)
-            .find({ classId: student.classId, sectionId: student.sectionId })
-            .toArray(),
+        upcomingExamFilter
+            ? getCollection(COLLECTIONS.EXAMS)
+                  .find(upcomingExamFilter)
+                  .sort({ startDate: 1 })
+                  .limit(5)
+                  .toArray()
+            : Promise.resolve([]),
+        classSectionFilter
+            ? getCollection(COLLECTIONS.TEACHER_ASSIGNMENTS)
+                  .find(classSectionFilter)
+                  .toArray()
+            : Promise.resolve([]),
     ]);
 
     const submissionByHwId = new Map<string, Document>();
@@ -1296,10 +1327,9 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
             student.classId instanceof ObjectId ? [student.classId] : []
         ),
         fetchRecentPublishedResultsForStudents([student]),
-        fetchTodayTimetable({
-            classId: student.classId,
-            sectionId: student.sectionId,
-        }),
+        classSectionFilter
+            ? fetchTodayTimetable(classSectionFilter)
+            : Promise.resolve([]),
     ]);
 
     const upcomingHomework: HomeworkItem[] = upcomingHomeworkRaw.map((hw) => ({
