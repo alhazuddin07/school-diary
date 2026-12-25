@@ -12,5 +12,6 @@ router.get("/", subjectController.listSubjects);
 router.get("/:id", subjectController.getSubjectById);
 router.patch("/:id", subjectController.updateSubject);
 router.patch("/:id/status", subjectController.updateSubjectStatus);
+router.patch("/:id/classes", subjectController.assignSubjectClasses);
 
 export default router;

@@ -113,6 +113,10 @@ const schemas: Record<string, Document> = {
             normalizedName: string,
             code: string,
             normalizedCode: string,
+            classIds: {
+                bsonType: "array",
+                items: objectId,
+            },
             isActive: boolean,
             createdAt: date,
             updatedAt: date,

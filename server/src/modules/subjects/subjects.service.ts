@@ -5,9 +5,11 @@ import { getCollection } from "../../config/database.js";
 import AppError from "../../utils/app-error.js";
 import type {
     PaginatedSubjectsResult,
+    SubjectClassSummary,
     SubjectItem,
 } from "./subjects.types.js";
 import type {
+    AssignSubjectClassesInput,
     CreateSubjectInput,
     ListSubjectsQuery,
     UpdateSubjectInput,
@@ -64,16 +66,33 @@ const toIsoOrNull = (value: unknown): string | null => {
     return null;
 };
 
-const mapSubjectDoc = (doc: Document): SubjectItem => ({
-    id: doc._id.toString(),
-    name: String(doc.name ?? ""),
-    code: String(doc.code ?? ""),
-    isActive: doc.isActive !== false,
-    assignmentCount:
-        typeof doc.assignmentCount === "number" ? doc.assignmentCount : 0,
-    createdAt: toIsoOrNull(doc.createdAt),
-    updatedAt: toIsoOrNull(doc.updatedAt),
-});
+const mapSubjectDoc = (doc: Document): SubjectItem => {
+    const classIds: string[] = Array.isArray(doc.classIds)
+        ? doc.classIds
+              .filter((id): id is ObjectId => id instanceof ObjectId)
+              .map((id) => id.toString())
+        : [];
+    const classes: SubjectClassSummary[] = Array.isArray(doc.classesList)
+        ? doc.classesList.map((c: Document) => ({
+              id: c._id.toString(),
+              name: String(c.name ?? ""),
+              academicYear: String(c.academicYear ?? ""),
+          }))
+        : [];
+
+    return {
+        id: doc._id.toString(),
+        name: String(doc.name ?? ""),
+        code: String(doc.code ?? ""),
+        isActive: doc.isActive !== false,
+        classIds,
+        classes,
+        assignmentCount:
+            typeof doc.assignmentCount === "number" ? doc.assignmentCount : 0,
+        createdAt: toIsoOrNull(doc.createdAt),
+        updatedAt: toIsoOrNull(doc.updatedAt),
+    };
+};
 
 const buildSubjectCountsStages = (): Document[] => [
     {
@@ -83,6 +102,18 @@ const buildSubjectCountsStages = (): Document[] => [
             foreignField: "subjectId",
             pipeline: [{ $project: { _id: 1 } }],
             as: "assignmentsList",
+        },
+    },
+    {
+        $lookup: {
+            from: COLLECTIONS.CLASSES,
+            localField: "classIds",
+            foreignField: "_id",
+            pipeline: [
+                { $project: { _id: 1, name: 1, academicYear: 1 } },
+                { $sort: { academicYear: -1, name: 1 } },
+            ],
+            as: "classesList",
         },
     },
     {
@@ -193,6 +224,10 @@ export const listSubjects = async (
         matchFilter.isActive = { $ne: false };
     } else if (query.status === "inactive") {
         matchFilter.isActive = false;
+    }
+
+    if (query.classId) {
+        matchFilter.classIds = toObjectId(query.classId);
     }
 
     if (query.search) {
@@ -309,6 +344,52 @@ export const updateSubjectStatus = async (
     if (result.matchedCount === 0) {
         throw new AppError("Subject not found.", 404);
     }
+
+    return getSubjectById(id);
+};
+
+export const assignSubjectClasses = async (
+    id: string,
+    input: AssignSubjectClassesInput
+): Promise<SubjectItem> => {
+    const subjectObjectId = toObjectId(id);
+    const subjectsCol = getCollection(COLLECTIONS.SUBJECTS);
+
+    const existingSubject = await subjectsCol.findOne(
+        { _id: subjectObjectId },
+        { projection: { _id: 1 } }
+    );
+    if (!existingSubject) {
+        throw new AppError("Subject not found.", 404);
+    }
+
+    const uniqueClassObjectIds = Array.from(new Set(input.classIds)).map(
+        (cid) => new ObjectId(cid)
+    );
+
+    if (uniqueClassObjectIds.length > 0) {
+        const existingClasses = await getCollection(COLLECTIONS.CLASSES)
+            .find({ _id: { $in: uniqueClassObjectIds } })
+            .project({ _id: 1 })
+            .toArray();
+
+        if (existingClasses.length !== uniqueClassObjectIds.length) {
+            throw new AppError(
+                "One or more selected classes do not exist.",
+                400
+            );
+        }
+    }
+
+    await subjectsCol.updateOne(
+        { _id: subjectObjectId },
+        {
+            $set: {
+                classIds: uniqueClassObjectIds,
+                updatedAt: new Date(),
+            },
+        }
+    );
 
     return getSubjectById(id);
 };

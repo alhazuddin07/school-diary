@@ -8,6 +8,13 @@ export const subjectObjectIdSchema = z
         message: "Invalid subject ID format.",
     });
 
+const classIdSchema = z
+    .string()
+    .trim()
+    .refine((val) => ObjectId.isValid(val), {
+        message: "Invalid class ID format.",
+    });
+
 export const createSubjectSchema = z.object({
     name: z
         .string()
@@ -44,12 +51,26 @@ export const updateSubjectStatusSchema = z.object({
     isActive: z.boolean(),
 });
 
+export const assignSubjectClassesSchema = z.object({
+    classIds: z.array(classIdSchema, {
+        message: "classIds must be an array of valid class IDs.",
+    }),
+});
+
 export const listSubjectsQuerySchema = z.object({
     search: z
         .string()
         .trim()
         .optional()
         .transform((val) => (val && val.length > 0 ? val : undefined)),
+    classId: z
+        .string()
+        .trim()
+        .optional()
+        .transform((val) => (val && val.length > 0 ? val : undefined))
+        .refine((val) => !val || ObjectId.isValid(val), {
+            message: "Invalid classId format.",
+        }),
     status: z.enum(["all", "active", "inactive"]).default("all"),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(10),
@@ -60,4 +81,7 @@ export const listSubjectsQuerySchema = z.object({
 export type CreateSubjectInput = z.infer<typeof createSubjectSchema>;
 export type UpdateSubjectInput = z.infer<typeof updateSubjectSchema>;
 export type UpdateSubjectStatusInput = z.infer<typeof updateSubjectStatusSchema>;
+export type AssignSubjectClassesInput = z.infer<
+    typeof assignSubjectClassesSchema
+>;
 export type ListSubjectsQuery = z.infer<typeof listSubjectsQuerySchema>;

@@ -62,6 +62,7 @@ export const createDatabaseIndexes = async (): Promise<void> => {
                 },
             },
             { key: { code: 1 } },
+            { key: { classIds: 1 } },
         ]);
 
         // Teachers

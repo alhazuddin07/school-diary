@@ -4,6 +4,7 @@ import type { ZodError } from "zod";
 import AppError from "../../utils/app-error.js";
 import * as subjectService from "./subjects.service.js";
 import {
+    assignSubjectClassesSchema,
     createSubjectSchema,
     listSubjectsQuerySchema,
     subjectObjectIdSchema,
@@ -139,6 +140,37 @@ export const updateSubjectStatus = async (
             message: parsedBody.data.isActive
                 ? "Subject activated successfully."
                 : "Subject deactivated successfully.",
+            data: updated,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const assignSubjectClasses = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        const parsedId = subjectObjectIdSchema.safeParse(req.params.id);
+        if (!parsedId.success) {
+            return next(new AppError("Invalid subject ID format.", 400));
+        }
+
+        const parsedBody = assignSubjectClassesSchema.safeParse(req.body);
+        if (!parsedBody.success) {
+            return next(new AppError(formatZodError(parsedBody.error), 400));
+        }
+
+        const updated = await subjectService.assignSubjectClasses(
+            parsedId.data,
+            parsedBody.data
+        );
+
+        res.status(200).json({
+            success: true,
+            message: "Subject classes updated successfully.",
             data: updated,
         });
     } catch (error) {
