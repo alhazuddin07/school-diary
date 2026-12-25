@@ -32,11 +32,17 @@ const startServer = async () => {
 
         const app = express();
 
+        if (env.NODE_ENV === "production") {
+            app.set("trust proxy", 1);
+        }
+
         // CORS configuration
         app.use(
             cors({
-                origin: env.CLIENT_URL,
+                origin: env.trustedOrigins,
                 credentials: true,
+                methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+                allowedHeaders: ["Content-Type", "Authorization"],
             })
         );
 

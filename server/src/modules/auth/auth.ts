@@ -1,4 +1,3 @@
-
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 
@@ -7,17 +6,30 @@ import { env } from "../../config/env.js";
 
 export const getAuth = () => {
     const db = getDatabase();
+    const isProductionHttps =
+        env.NODE_ENV === "production" &&
+        env.BETTER_AUTH_URL.startsWith("https://");
 
     return betterAuth({
-        baseURL: "http://localhost:5000",
+        baseURL: env.BETTER_AUTH_URL,
         basePath: "/api/v1/auth",
+        ...(env.BETTER_AUTH_SECRET ? { secret: env.BETTER_AUTH_SECRET } : {}),
         database: mongodbAdapter(db),
 
-        trustedOrigins: [env.CLIENT_URL],
+        trustedOrigins: env.trustedOrigins,
 
         emailAndPassword: {
             enabled: true,
             minPasswordLength: 8,
+        },
+
+        advanced: {
+            useSecureCookies: isProductionHttps,
+            defaultCookieAttributes: {
+                httpOnly: true,
+                sameSite: isProductionHttps ? "none" : "lax",
+                secure: isProductionHttps,
+            },
         },
 
         user: {
