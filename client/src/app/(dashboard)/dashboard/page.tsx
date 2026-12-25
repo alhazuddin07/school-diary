@@ -19,6 +19,7 @@ export default function DashboardPage() {
     const [isLoadingData, setIsLoadingData] = useState(true);
     const [isSwitchingChild, setIsSwitchingChild] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [retryCounter, setRetryCounter] = useState(0);
 
     useEffect(() => {
         if (isPending || !session) {
@@ -53,7 +54,13 @@ export default function DashboardPage() {
         return () => {
             isCancelled = true;
         };
-    }, [isPending, session, selectedStudentId]);
+    }, [isPending, session, selectedStudentId, retryCounter]);
+
+    const handleRetry = () => {
+        setIsLoadingData(true);
+        setErrorMessage(null);
+        setRetryCounter((prev) => prev + 1);
+    };
 
     const handleSelectStudent = (studentId: string | null) => {
         setIsSwitchingChild(true);
@@ -64,16 +71,41 @@ export default function DashboardPage() {
 
     if (isLoadingData) {
         return (
-            <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 shadow-sm">
-                Loading dashboard data...
+            <div className="space-y-6 animate-pulse">
+                <div className="space-y-2">
+                    <div className="h-7 w-52 rounded-lg bg-gray-200" />
+                    <div className="h-4 w-80 rounded-lg bg-gray-100" />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {[1, 2, 3, 4].map((item) => (
+                        <div
+                            key={item}
+                            className="h-28 rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+                        >
+                            <div className="h-4 w-24 rounded bg-gray-200" />
+                            <div className="mt-4 h-8 w-16 rounded bg-gray-200" />
+                        </div>
+                    ))}
+                </div>
+                <div className="grid gap-6 lg:grid-cols-2">
+                    <div className="h-56 rounded-xl border border-gray-200 bg-white p-6 shadow-sm" />
+                    <div className="h-56 rounded-xl border border-gray-200 bg-white p-6 shadow-sm" />
+                </div>
             </div>
         );
     }
 
     if (errorMessage) {
         return (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-                {errorMessage}
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+                <span>{errorMessage}</span>
+                <button
+                    type="button"
+                    onClick={handleRetry}
+                    className="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
+                >
+                    Retry
+                </button>
             </div>
         );
     }

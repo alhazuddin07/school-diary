@@ -113,12 +113,112 @@ export interface LinkedChildItem {
     isEmergencyContact?: boolean;
 }
 
+export interface AdminCountBreakdown {
+    total: number;
+    active: number;
+    inactive: number;
+}
+
+export interface AdminClassAttendanceItem {
+    classId: string;
+    className: string;
+    present: number;
+    absent: number;
+    late: number;
+    excused: number;
+    total: number;
+    percentage: number;
+}
+
+export interface AdminRecentAttendanceItem {
+    id: string;
+    studentName: string;
+    studentCode: string;
+    className: string | null;
+    sectionName: string | null;
+    date: string;
+    status: "present" | "absent" | "late" | "excused";
+}
+
+export interface AdminRecentStudentItem {
+    id: string;
+    studentCode: string;
+    name: string;
+    className: string | null;
+    sectionName: string | null;
+    isActive: boolean;
+    createdAt: string;
+}
+
+export interface AdminRecentTeacherItem {
+    id: string;
+    employeeId: string;
+    name: string;
+    designation: string | null;
+    isActive: boolean;
+    createdAt: string;
+}
+
+export interface AdminRecentSubmissionItem {
+    id: string;
+    homeworkTitle: string;
+    studentName: string;
+    evaluationStatus: "pending" | "evaluated" | "returned";
+    marks: number | null;
+    maxMarks: number | null;
+    submittedAt: string;
+    evaluatedAt: string | null;
+}
+
+export interface AdminRecentParentLinkItem {
+    id: string;
+    parentName: string;
+    studentName: string;
+    relationship: string;
+    createdAt: string;
+}
+
 export interface AdminDashboardData {
     role: "admin";
     totalStudents: number;
     totalTeachers: number;
     totalParents: number;
     totalClasses: number;
+    studentsStats: AdminCountBreakdown;
+    teachersStats: AdminCountBreakdown;
+    parentsStats: AdminCountBreakdown & { linksCount: number };
+    academicsStats: {
+        classes: number;
+        activeClasses: number;
+        sections: number;
+        activeSections: number;
+        subjects: number;
+        activeSubjects: number;
+    };
+    usersStats: AdminCountBreakdown;
+    attendanceOverview: {
+        summary: AttendanceSummary;
+        percentage: number | null;
+    };
+    todayAttendance: {
+        summary: AttendanceSummary;
+        percentage: number | null;
+    };
+    classAttendance: AdminClassAttendanceItem[];
+    recentAttendance: AdminRecentAttendanceItem[];
+    homeworkStats: {
+        totalHomework: number;
+        totalSubmissions: number;
+        pendingEvaluation: number;
+        evaluated: number;
+        returned: number;
+    };
+    recentStudents: AdminRecentStudentItem[];
+    recentTeachers: AdminRecentTeacherItem[];
+    recentDiaryEntries: DiaryEntryItem[];
+    recentHomework: HomeworkItem[];
+    recentSubmissions: AdminRecentSubmissionItem[];
+    recentParentLinks: AdminRecentParentLinkItem[];
     recentActivities: ActivityItem[];
 }
 

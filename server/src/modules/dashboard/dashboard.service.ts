@@ -7,7 +7,14 @@ import AppError from "../../utils/app-error.js";
 import type {
     ActivityCoordinatorDashboardData,
     ActivityItem,
+    AdminClassAttendanceItem,
+    AdminCountBreakdown,
     AdminDashboardData,
+    AdminRecentAttendanceItem,
+    AdminRecentParentLinkItem,
+    AdminRecentStudentItem,
+    AdminRecentSubmissionItem,
+    AdminRecentTeacherItem,
     AssignedSubjectItem,
     AttendanceSummary,
     DashboardData,
@@ -207,26 +214,424 @@ const mapActivities = (docs: Document[]): ActivityItem[] => {
     }));
 };
 
+const computeAttendancePct = (summary: AttendanceSummary): number | null => {
+    if (summary.total <= 0) return null;
+    return Math.round(((summary.present + summary.late) / summary.total) * 100);
+};
+
+const countActiveBreakdown = async (
+    collectionName: (typeof COLLECTIONS)[keyof typeof COLLECTIONS]
+): Promise<AdminCountBreakdown> => {
+    const col = getCollection(collectionName);
+    const [total, inactive] = await Promise.all([
+        col.countDocuments({}),
+        col.countDocuments({ isActive: false }),
+    ]);
+    return {
+        total,
+        active: Math.max(0, total - inactive),
+        inactive,
+    };
+};
+
 const getAdminDashboard = async (): Promise<AdminDashboardData> => {
     const usersCol = getCollection(COLLECTIONS.USERS);
     const classesCol = getCollection(COLLECTIONS.CLASSES);
+    const sectionsCol = getCollection(COLLECTIONS.SECTIONS);
+    const subjectsCol = getCollection(COLLECTIONS.SUBJECTS);
+    const parentsCol = getCollection(COLLECTIONS.PARENTS);
+    const parentLinksCol = getCollection(COLLECTIONS.PARENT_STUDENTS);
+    const attendanceCol = getCollection(COLLECTIONS.ATTENDANCE);
+    const homeworkCol = getCollection(COLLECTIONS.HOMEWORK);
+    const submissionsCol = getCollection(COLLECTIONS.HOMEWORK_SUBMISSIONS);
+    const studentsCol = getCollection(COLLECTIONS.STUDENTS);
+    const teachersCol = getCollection(COLLECTIONS.TEACHERS);
+    const diariesCol = getCollection(COLLECTIONS.DAILY_DIARIES);
     const activitiesCol = getCollection(COLLECTIONS.ACTIVITIES);
 
-    const [totalStudents, totalTeachers, totalParents, totalClasses, recentActivityDocs] =
+    const { startOfToday, endOfToday } = getTodayRange();
+
+    const [
+        studentsStats,
+        teachersStats,
+        parentsStatsBase,
+        linksCount,
+        classesStats,
+        sectionsStats,
+        subjectsStats,
+        totalUsers,
+        inactiveUsers,
+        overallAttendance,
+        todayAttendanceSummary,
+        classAttendanceRows,
+        recentAttendanceDocs,
+        totalHomework,
+        submissionStatusRows,
+        recentStudentDocs,
+        recentTeacherDocs,
+        recentDiaryDocs,
+        recentHomeworkDocs,
+        recentSubmissionDocs,
+        recentParentLinkDocs,
+        recentActivityDocs,
+    ] = await Promise.all([
+        countActiveBreakdown(COLLECTIONS.STUDENTS),
+        countActiveBreakdown(COLLECTIONS.TEACHERS),
+        countActiveBreakdown(COLLECTIONS.PARENTS),
+        parentLinksCol.countDocuments({}),
+        countActiveBreakdown(COLLECTIONS.CLASSES),
+        countActiveBreakdown(COLLECTIONS.SECTIONS),
+        countActiveBreakdown(COLLECTIONS.SUBJECTS),
+        usersCol.countDocuments({}),
+        usersCol.countDocuments({
+            $or: [{ isActive: false }, { banned: true }],
+        }),
+        buildAttendanceSummary({}),
+        buildAttendanceSummary({
+            date: { $gte: startOfToday, $lte: endOfToday },
+        }),
+        attendanceCol
+            .aggregate<{
+                _id: ObjectId;
+                present: number;
+                absent: number;
+                late: number;
+                excused: number;
+                total: number;
+            }>([
+                { $match: { classId: { $type: "objectId" } } },
+                {
+                    $group: {
+                        _id: "$classId",
+                        present: {
+                            $sum: { $cond: [{ $eq: ["$status", "present"] }, 1, 0] },
+                        },
+                        absent: {
+                            $sum: { $cond: [{ $eq: ["$status", "absent"] }, 1, 0] },
+                        },
+                        late: {
+                            $sum: { $cond: [{ $eq: ["$status", "late"] }, 1, 0] },
+                        },
+                        excused: {
+                            $sum: { $cond: [{ $eq: ["$status", "excused"] }, 1, 0] },
+                        },
+                        total: { $sum: 1 },
+                    },
+                },
+                { $sort: { total: -1 } },
+                { $limit: 8 },
+            ])
+            .toArray(),
+        attendanceCol
+            .find({})
+            .sort({ date: -1, createdAt: -1 })
+            .limit(6)
+            .toArray(),
+        homeworkCol.countDocuments({}),
+        submissionsCol
+            .aggregate<{ _id: string | null; count: number }>([
+                {
+                    $group: {
+                        _id: "$evaluationStatus",
+                        count: { $sum: 1 },
+                    },
+                },
+            ])
+            .toArray(),
+        studentsCol.find({}).sort({ createdAt: -1, _id: -1 }).limit(5).toArray(),
+        teachersCol.find({}).sort({ createdAt: -1, _id: -1 }).limit(5).toArray(),
+        diariesCol.find({}).sort({ date: -1, createdAt: -1 }).limit(5).toArray(),
+        homeworkCol.find({}).sort({ createdAt: -1, _id: -1 }).limit(5).toArray(),
+        submissionsCol
+            .find({})
+            .sort({ updatedAt: -1, submittedAt: -1, _id: -1 })
+            .limit(5)
+            .toArray(),
+        parentLinksCol
+            .find({})
+            .sort({ createdAt: -1, _id: -1 })
+            .limit(5)
+            .toArray(),
+        activitiesCol.find({}).sort({ date: -1 }).limit(5).toArray(),
+    ]);
+
+    // Batch lookup IDs for recent items without loading entire collections
+    const attStudentIds = uniqueObjectIds(recentAttendanceDocs.map((a) => a.studentId));
+    const subStudentIds = uniqueObjectIds(recentSubmissionDocs.map((s) => s.studentId));
+    const linkStudentIds = uniqueObjectIds(recentParentLinkDocs.map((l) => l.studentId));
+    const allNeededStudentIds = uniqueObjectIds([
+        ...attStudentIds,
+        ...subStudentIds,
+        ...linkStudentIds,
+    ]);
+
+    const linkParentIds = uniqueObjectIds(recentParentLinkDocs.map((l) => l.parentId));
+    const subHomeworkIds = uniqueObjectIds(recentSubmissionDocs.map((s) => s.homeworkId));
+
+    const [neededStudentDocs, neededParentDocs, neededHomeworkDocs] =
         await Promise.all([
-            usersCol.countDocuments({ role: "student" }),
-            usersCol.countDocuments({ role: "teacher" }),
-            usersCol.countDocuments({ role: "parent" }),
-            classesCol.countDocuments({}),
-            activitiesCol.find({}).sort({ date: -1 }).limit(5).toArray(),
+            allNeededStudentIds.length > 0
+                ? studentsCol
+                      .find(
+                          { _id: { $in: allNeededStudentIds } },
+                          { projection: { _id: 1, userId: 1, studentId: 1 } }
+                      )
+                      .toArray()
+                : Promise.resolve([]),
+            linkParentIds.length > 0
+                ? parentsCol
+                      .find(
+                          { _id: { $in: linkParentIds } },
+                          { projection: { _id: 1, userId: 1 } }
+                      )
+                      .toArray()
+                : Promise.resolve([]),
+            subHomeworkIds.length > 0
+                ? homeworkCol
+                      .find(
+                          { _id: { $in: subHomeworkIds } },
+                          { projection: { _id: 1, title: 1 } }
+                      )
+                      .toArray()
+                : Promise.resolve([]),
         ]);
+
+    const userIdsToFetch = uniqueObjectIds([
+        ...recentStudentDocs.map((s) => s.userId),
+        ...recentTeacherDocs.map((t) => t.userId),
+        ...neededStudentDocs.map((s) => s.userId),
+        ...neededParentDocs.map((p) => p.userId),
+    ]);
+
+    const classIdsToFetch = uniqueObjectIds([
+        ...classAttendanceRows.map((r) => r._id),
+        ...recentAttendanceDocs.map((a) => a.classId),
+        ...recentStudentDocs.map((s) => s.classId),
+    ]);
+
+    const sectionIdsToFetch = uniqueObjectIds([
+        ...recentAttendanceDocs.map((a) => a.sectionId),
+        ...recentStudentDocs.map((s) => s.sectionId),
+    ]);
+
+    const [
+        userNameMap,
+        classNameMap,
+        sectionNameMap,
+        recentDiaryEntries,
+        recentHomework,
+    ] = await Promise.all([
+        fetchNameMap(COLLECTIONS.USERS, userIdsToFetch),
+        fetchNameMap(COLLECTIONS.CLASSES, classIdsToFetch),
+        fetchNameMap(COLLECTIONS.SECTIONS, sectionIdsToFetch),
+        enrichDiaries(recentDiaryDocs),
+        enrichHomework(recentHomeworkDocs),
+    ]);
+
+    const studentDocMap = new Map(
+        neededStudentDocs.map((s) => [s._id.toString(), s])
+    );
+    const parentDocMap = new Map(
+        neededParentDocs.map((p) => [p._id.toString(), p])
+    );
+    const homeworkTitleMap = new Map(
+        neededHomeworkDocs.map((h) => [h._id.toString(), String(h.title ?? "Homework")])
+    );
+
+    const resolveStudentName = (studentId: unknown): string => {
+        if (!(studentId instanceof ObjectId)) return "Student";
+        const stu = studentDocMap.get(studentId.toString());
+        if (!stu || !(stu.userId instanceof ObjectId)) return "Student";
+        return userNameMap.get(stu.userId.toString()) ?? "Student";
+    };
+
+    const classAttendance: AdminClassAttendanceItem[] = classAttendanceRows.map(
+        (row) => {
+            const pct =
+                row.total > 0
+                    ? Math.round(((row.present + row.late) / row.total) * 100)
+                    : 0;
+            return {
+                classId: row._id.toString(),
+                className: classNameMap.get(row._id.toString()) ?? "Unknown Class",
+                present: row.present,
+                absent: row.absent,
+                late: row.late,
+                excused: row.excused,
+                total: row.total,
+                percentage: pct,
+            };
+        }
+    );
+
+    const recentAttendance: AdminRecentAttendanceItem[] = recentAttendanceDocs.map(
+        (doc) => {
+            const stu =
+                doc.studentId instanceof ObjectId
+                    ? studentDocMap.get(doc.studentId.toString())
+                    : undefined;
+            return {
+                id: doc._id.toString(),
+                studentName: resolveStudentName(doc.studentId),
+                studentCode: String(stu?.studentId ?? ""),
+                className:
+                    doc.classId instanceof ObjectId
+                        ? classNameMap.get(doc.classId.toString()) ?? null
+                        : null,
+                sectionName:
+                    doc.sectionId instanceof ObjectId
+                        ? sectionNameMap.get(doc.sectionId.toString()) ?? null
+                        : null,
+                date: toIsoString(doc.date),
+                status:
+                    doc.status === "absent" ||
+                    doc.status === "late" ||
+                    doc.status === "excused"
+                        ? doc.status
+                        : "present",
+            };
+        }
+    );
+
+    let totalSubmissions = 0;
+    let pendingEvaluation = 0;
+    let evaluated = 0;
+    let returned = 0;
+    for (const row of submissionStatusRows) {
+        totalSubmissions += row.count;
+        if (row._id === "evaluated") {
+            evaluated += row.count;
+        } else if (row._id === "returned") {
+            returned += row.count;
+        } else {
+            pendingEvaluation += row.count;
+        }
+    }
+
+    const recentStudents: AdminRecentStudentItem[] = recentStudentDocs.map(
+        (doc) => ({
+            id: doc._id.toString(),
+            studentCode: String(doc.studentId ?? ""),
+            name:
+                doc.userId instanceof ObjectId
+                    ? userNameMap.get(doc.userId.toString()) ?? "Student"
+                    : "Student",
+            className:
+                doc.classId instanceof ObjectId
+                    ? classNameMap.get(doc.classId.toString()) ?? null
+                    : null,
+            sectionName:
+                doc.sectionId instanceof ObjectId
+                    ? sectionNameMap.get(doc.sectionId.toString()) ?? null
+                    : null,
+            isActive: doc.isActive !== false,
+            createdAt: toIsoString(doc.createdAt),
+        })
+    );
+
+    const recentTeachers: AdminRecentTeacherItem[] = recentTeacherDocs.map(
+        (doc) => ({
+            id: doc._id.toString(),
+            employeeId: String(doc.employeeId ?? ""),
+            name:
+                doc.userId instanceof ObjectId
+                    ? userNameMap.get(doc.userId.toString()) ?? "Teacher"
+                    : "Teacher",
+            designation:
+                typeof doc.designation === "string" && doc.designation.trim()
+                    ? doc.designation
+                    : null,
+            isActive: doc.isActive !== false,
+            createdAt: toIsoString(doc.createdAt),
+        })
+    );
+
+    const recentSubmissions: AdminRecentSubmissionItem[] =
+        recentSubmissionDocs.map((doc) => ({
+            id: doc._id.toString(),
+            homeworkTitle:
+                doc.homeworkId instanceof ObjectId
+                    ? homeworkTitleMap.get(doc.homeworkId.toString()) ?? "Homework"
+                    : "Homework",
+            studentName: resolveStudentName(doc.studentId),
+            evaluationStatus:
+                doc.evaluationStatus === "evaluated" ||
+                doc.evaluationStatus === "returned"
+                    ? doc.evaluationStatus
+                    : "pending",
+            marks: typeof doc.marks === "number" ? doc.marks : null,
+            maxMarks: typeof doc.maxMarks === "number" ? doc.maxMarks : null,
+            submittedAt: toIsoString(doc.submittedAt ?? doc.createdAt),
+            evaluatedAt: doc.evaluatedAt ? toIsoString(doc.evaluatedAt) : null,
+        }));
+
+    const recentParentLinks: AdminRecentParentLinkItem[] =
+        recentParentLinkDocs.map((doc) => {
+            const parentDoc =
+                doc.parentId instanceof ObjectId
+                    ? parentDocMap.get(doc.parentId.toString())
+                    : undefined;
+            const parentName =
+                parentDoc && parentDoc.userId instanceof ObjectId
+                    ? userNameMap.get(parentDoc.userId.toString()) ?? "Parent"
+                    : "Parent";
+            return {
+                id: doc._id.toString(),
+                parentName,
+                studentName: resolveStudentName(doc.studentId),
+                relationship: String(doc.relationship ?? "guardian"),
+                createdAt: toIsoString(doc.createdAt),
+            };
+        });
 
     return {
         role: "admin",
-        totalStudents,
-        totalTeachers,
-        totalParents,
-        totalClasses,
+        totalStudents: studentsStats.total,
+        totalTeachers: teachersStats.total,
+        totalParents: parentsStatsBase.total,
+        totalClasses: classesStats.total,
+        studentsStats,
+        teachersStats,
+        parentsStats: {
+            ...parentsStatsBase,
+            linksCount,
+        },
+        academicsStats: {
+            classes: classesStats.total,
+            activeClasses: classesStats.active,
+            sections: sectionsStats.total,
+            activeSections: sectionsStats.active,
+            subjects: subjectsStats.total,
+            activeSubjects: subjectsStats.active,
+        },
+        usersStats: {
+            total: totalUsers,
+            active: Math.max(0, totalUsers - inactiveUsers),
+            inactive: inactiveUsers,
+        },
+        attendanceOverview: {
+            summary: overallAttendance,
+            percentage: computeAttendancePct(overallAttendance),
+        },
+        todayAttendance: {
+            summary: todayAttendanceSummary,
+            percentage: computeAttendancePct(todayAttendanceSummary),
+        },
+        classAttendance,
+        recentAttendance,
+        homeworkStats: {
+            totalHomework,
+            totalSubmissions,
+            pendingEvaluation,
+            evaluated,
+            returned,
+        },
+        recentStudents,
+        recentTeachers,
+        recentDiaryEntries,
+        recentHomework,
+        recentSubmissions,
+        recentParentLinks,
         recentActivities: mapActivities(recentActivityDocs),
     };
 };
