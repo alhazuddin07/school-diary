@@ -1,4 +1,15 @@
-import { Calendar, MapPin, Sparkles, Users } from "lucide-react";
+import Link from "next/link";
+import {
+    ArrowRight,
+    Calendar,
+    CheckCircle2,
+    Clock,
+    FileEdit,
+    MapPin,
+    Sparkles,
+    Users,
+    XCircle,
+} from "lucide-react";
 
 import type { ActivityCoordinatorDashboardData } from "@/types/dashboard";
 import {
@@ -17,69 +28,166 @@ export default function ActivityCoordinatorDashboard({
 }: ActivityCoordinatorDashboardProps) {
     return (
         <div className="space-y-6">
-            <div>
-                <h2 className="text-2xl font-bold text-gray-900">
-                    Activity Coordinator Dashboard
-                </h2>
-                <p className="mt-1 text-sm text-gray-600">
-                    Overview of school activities, upcoming events, and registered participants.
-                </p>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <h2 className="text-2xl font-bold text-gray-900">
+                        Activity Coordinator Dashboard
+                    </h2>
+                    <p className="mt-1 text-sm text-gray-600">
+                        Manage your school events, schedules, and activity statuses.
+                    </p>
+                </div>
+
+                <Link
+                    href="/dashboard/activities"
+                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
+                >
+                    Manage Activities
+                    <ArrowRight className="h-4 w-4" />
+                </Link>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <StatCard
-                    title="Total Activities"
+                    title="Total Created"
                     value={data.totalActivities}
+                    subtitle={`${data.draftActivities} drafts • ${data.publishedActivities} published`}
                     icon={<Sparkles className="h-5 w-5" />}
                 />
                 <StatCard
-                    title="Upcoming Activities"
-                    value={data.upcomingActivitiesCount}
+                    title="Upcoming & Ongoing"
+                    value={data.upcomingActivitiesCount + data.ongoingActivitiesCount}
+                    subtitle={`${data.ongoingActivitiesCount} today • ${data.upcomingActivitiesCount} upcoming`}
                     icon={<Calendar className="h-5 w-5" />}
+                />
+                <StatCard
+                    title="Completed & Cancelled"
+                    value={data.completedActivitiesCount}
+                    subtitle={`${data.cancelledActivitiesCount} cancelled`}
+                    icon={<CheckCircle2 className="h-5 w-5" />}
                 />
                 <StatCard
                     title="Registered Participants"
                     value={data.registeredParticipantsCount}
+                    subtitle="Across your activities"
                     icon={<Users className="h-5 w-5" />}
                 />
             </div>
 
-            <SectionCard
-                title="Upcoming Activities"
-                description="Scheduled co-curricular and school events"
-            >
-                {data.upcomingActivities.length === 0 ? (
-                    <EmptyState
-                        title="No upcoming activities"
-                        description="Upcoming activities will appear here once scheduled."
-                    />
-                ) : (
-                    <ul className="divide-y divide-gray-100">
-                        {data.upcomingActivities.map((activity) => (
-                            <li
-                                key={activity.id}
-                                className="py-3 first:pt-0 last:pb-0"
-                            >
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <h4 className="font-medium text-gray-900">
-                                        {activity.title}
-                                    </h4>
-                                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                                        {formatDisplayDate(activity.date)}
-                                    </span>
-                                </div>
-                                <p className="mt-1 text-sm text-gray-600">
-                                    {activity.description}
-                                </p>
-                                <p className="mt-1.5 inline-flex items-center gap-1 text-xs text-gray-500">
-                                    <MapPin className="h-3.5 w-3.5" />
-                                    {activity.location}
-                                </p>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </SectionCard>
+            <div className="grid gap-3 sm:grid-cols-4">
+                <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                    <div className="flex items-center gap-2 text-xs font-medium text-gray-500">
+                        <FileEdit className="h-4 w-4" />
+                        Drafts
+                    </div>
+                    <p className="mt-1 text-xl font-bold text-gray-900">
+                        {data.draftActivities}
+                    </p>
+                </div>
+                <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                    <div className="flex items-center gap-2 text-xs font-medium text-emerald-700">
+                        <CheckCircle2 className="h-4 w-4" />
+                        Published
+                    </div>
+                    <p className="mt-1 text-xl font-bold text-emerald-900">
+                        {data.publishedActivities}
+                    </p>
+                </div>
+                <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                    <div className="flex items-center gap-2 text-xs font-medium text-blue-700">
+                        <Clock className="h-4 w-4" />
+                        Ongoing Today
+                    </div>
+                    <p className="mt-1 text-xl font-bold text-blue-900">
+                        {data.ongoingActivitiesCount}
+                    </p>
+                </div>
+                <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                    <div className="flex items-center gap-2 text-xs font-medium text-rose-700">
+                        <XCircle className="h-4 w-4" />
+                        Cancelled
+                    </div>
+                    <p className="mt-1 text-xl font-bold text-rose-900">
+                        {data.cancelledActivitiesCount}
+                    </p>
+                </div>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-2">
+                <SectionCard
+                    title="Upcoming Event Schedule"
+                    description="Your published upcoming and ongoing activities"
+                >
+                    {data.upcomingActivities.length === 0 ? (
+                        <EmptyState
+                            title="No upcoming published activities"
+                            description="Publish an upcoming activity to see it on your schedule."
+                        />
+                    ) : (
+                        <ul className="divide-y divide-gray-100">
+                            {data.upcomingActivities.map((activity) => (
+                                <li
+                                    key={activity.id}
+                                    className="py-3 first:pt-0 last:pb-0"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h4 className="font-medium text-gray-900">
+                                            {activity.title}
+                                        </h4>
+                                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                                            {formatDisplayDate(activity.date)}
+                                            {activity.startTime
+                                                ? ` • ${activity.startTime}`
+                                                : ""}
+                                        </span>
+                                    </div>
+                                    <p className="mt-1 line-clamp-2 text-sm text-gray-600">
+                                        {activity.description}
+                                    </p>
+                                    <p className="mt-1.5 inline-flex items-center gap-1 text-xs text-gray-500">
+                                        <MapPin className="h-3.5 w-3.5" />
+                                        {activity.location}
+                                    </p>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </SectionCard>
+
+                <SectionCard
+                    title="Recently Created Activities"
+                    description="Latest activities you created across all statuses"
+                >
+                    {data.recentlyCreatedActivities.length === 0 ? (
+                        <EmptyState
+                            title="No activities created yet"
+                            description="Create your first school event or activity to get started."
+                        />
+                    ) : (
+                        <ul className="divide-y divide-gray-100">
+                            {data.recentlyCreatedActivities.map((activity) => (
+                                <li
+                                    key={activity.id}
+                                    className="py-3 first:pt-0 last:pb-0"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h4 className="font-medium text-gray-900">
+                                            {activity.title}
+                                        </h4>
+                                        <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium capitalize text-gray-700">
+                                            {activity.status ?? "published"}
+                                        </span>
+                                    </div>
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        {formatDisplayDate(activity.date)} •{" "}
+                                        {activity.location}
+                                    </p>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </SectionCard>
+            </div>
         </div>
     );
 }

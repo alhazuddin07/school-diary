@@ -1,6 +1,7 @@
 
 import { Router } from "express";
 
+import activitiesRouter from "../modules/activities/activities.route.js";
 import attendanceRouter from "../modules/attendance/attendance.route.js";
 import classesRouter from "../modules/classes/classes.route.js";
 import dailyDiariesRouter from "../modules/daily-diaries/daily-diaries.route.js";
@@ -52,6 +53,9 @@ v1Router.use("/daily-diaries", dailyDiariesRouter);
 
 // Homework management
 v1Router.use("/homework", homeworkRouter);
+
+// School Events & Activities management
+v1Router.use("/activities", activitiesRouter);
 
 // Mount versioned routes
 router.use("/v1", v1Router);

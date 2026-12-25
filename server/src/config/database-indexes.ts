@@ -147,9 +147,12 @@ export const createDatabaseIndexes = async (): Promise<void> => {
         ]);
 
         // Activities
-        await db.collection(COLLECTIONS.ACTIVITIES).createIndex({
-            activityDate: 1,
-        });
+        await db.collection(COLLECTIONS.ACTIVITIES).createIndexes([
+            { key: { date: 1, status: 1 } },
+            { key: { coordinatorId: 1, createdAt: -1 } },
+            { key: { status: 1, targetAudience: 1, date: 1 } },
+            { key: { classIds: 1 } },
+        ]);
 
         await db.collection(COLLECTIONS.ACTIVITY_PARTICIPANTS).createIndexes([
             { key: { activityId: 1 } },

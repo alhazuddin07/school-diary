@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
-import { Calendar, Inbox } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Calendar, Inbox, MapPin } from "lucide-react";
 
 import type {
+    ActivityItem,
     AttendanceSummary,
     DiaryEntryItem,
     HomeworkItem,
@@ -262,6 +264,65 @@ export function HomeworkList({
                     ))}
                 </ul>
             )}
+        </SectionCard>
+    );
+}
+
+export function PublishedActivitiesCard({
+    activities,
+    description = "Upcoming published school events and activities",
+}: {
+    activities: ActivityItem[];
+    description?: string;
+}) {
+    return (
+        <SectionCard
+            title="Upcoming School Events & Activities"
+            description={description}
+        >
+            {activities.length === 0 ? (
+                <EmptyState
+                    title="No upcoming events"
+                    description="Published school events relevant to you will appear here."
+                />
+            ) : (
+                <ul className="divide-y divide-gray-100">
+                    {activities.map((activity) => (
+                        <li
+                            key={activity.id}
+                            className="py-3 first:pt-0 last:pb-0"
+                        >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h4 className="font-medium text-gray-900">
+                                    {activity.title}
+                                </h4>
+                                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                                    {formatDisplayDate(activity.date)}
+                                    {activity.startTime
+                                        ? ` • ${activity.startTime}`
+                                        : ""}
+                                </span>
+                            </div>
+                            <p className="mt-1 line-clamp-2 text-sm text-gray-600">
+                                {activity.description}
+                            </p>
+                            <p className="mt-1.5 inline-flex items-center gap-1 text-xs text-gray-500">
+                                <MapPin className="h-3.5 w-3.5" />
+                                {activity.location}
+                            </p>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <div className="mt-4 border-t border-gray-100 pt-3">
+                <Link
+                    href="/dashboard/activities"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                >
+                    View All Activities
+                    <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+            </div>
         </SectionCard>
     );
 }

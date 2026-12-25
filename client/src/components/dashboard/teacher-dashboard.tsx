@@ -14,6 +14,7 @@ import {
     AttendanceSummaryCard,
     DiaryEntriesList,
     EmptyState,
+    PublishedActivitiesCard,
     SectionCard,
     StatCard,
     formatDisplayDate,
@@ -253,6 +254,11 @@ export default function TeacherDashboard({ data }: TeacherDashboardProps) {
                     )}
                 </SectionCard>
             </div>
+
+            <PublishedActivitiesCard
+                activities={data.publishedActivities}
+                description="Published school events relevant to teachers and your assigned classes"
+            />
         </div>
     );
 }

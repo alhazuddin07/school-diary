@@ -211,7 +211,45 @@ const mapActivities = (docs: Document[]): ActivityItem[] => {
         description: String(doc.description ?? ""),
         date: toIsoString(doc.date),
         location: String(doc.location ?? ""),
+        activityType:
+            typeof doc.activityType === "string" ? doc.activityType : undefined,
+        startTime:
+            typeof doc.startTime === "string" ? doc.startTime : undefined,
+        endTime: typeof doc.endTime === "string" ? doc.endTime : undefined,
+        targetAudience:
+            typeof doc.targetAudience === "string"
+                ? doc.targetAudience
+                : undefined,
+        status: typeof doc.status === "string" ? doc.status : undefined,
     }));
+};
+
+const fetchPublishedActivitiesForAudience = async (
+    audienceTargets: string[],
+    classIds: ObjectId[]
+): Promise<ActivityItem[]> => {
+    const { startOfToday } = getTodayRange();
+    const audienceOr: Filter<Document>[] = audienceTargets.map((t) => ({
+        targetAudience: t,
+    }));
+    if (classIds.length > 0) {
+        audienceOr.push({
+            targetAudience: "selected_classes",
+            classIds: { $in: classIds },
+        });
+    }
+
+    const docs = await getCollection(COLLECTIONS.ACTIVITIES)
+        .find({
+            status: "published",
+            date: { $gte: startOfToday },
+            $or: audienceOr,
+        })
+        .sort({ date: 1, startTime: 1 })
+        .limit(5)
+        .toArray();
+
+    return mapActivities(docs);
 };
 
 const computeAttendancePct = (summary: AttendanceSummary): number | null => {
@@ -655,6 +693,7 @@ const createEmptyTeacherDashboard = (
     todayAttendanceSummary: { ...EMPTY_ATTENDANCE },
     recentDiaryEntries: [],
     upcomingHomework: [],
+    publishedActivities: [],
 });
 
 const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData> => {
@@ -786,6 +825,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         recentDiaryEntries,
         upcomingHomeworkBase,
         submissionCounts,
+        publishedActivities,
     ] = await Promise.all([
         fetchNameMap(COLLECTIONS.USERS, studentUserIds),
         enrichDiaries(diaryDocs),
@@ -798,6 +838,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
                   ])
                   .toArray()
             : Promise.resolve([]),
+        fetchPublishedActivitiesForAudience(["all", "teachers"], classIds),
     ]);
 
     const submissionCountMap = new Map<string, number>();
@@ -880,6 +921,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         todayAttendanceSummary,
         recentDiaryEntries,
         upcomingHomework,
+        publishedActivities,
     };
 };
 
@@ -900,6 +942,7 @@ const createEmptyStudentDashboard = (
     upcomingHomework: [],
     upcomingExams: [],
     subjects: [],
+    publishedActivities: [],
 });
 
 const getStudentDashboard = async (userId: string): Promise<StudentDashboardData> => {
@@ -1022,6 +1065,7 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
         hwSubjectMap,
         examClassMap,
         subjectDocs,
+        publishedActivities,
     ] = await Promise.all([
         enrichDiaries(diaryDocs),
         enrichHomework(upcomingHwDocs),
@@ -1033,6 +1077,10 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
                   .sort({ name: 1 })
                   .toArray()
             : Promise.resolve([]),
+        fetchPublishedActivitiesForAudience(
+            ["all", "students"],
+            student.classId instanceof ObjectId ? [student.classId] : []
+        ),
     ]);
 
     const upcomingHomework: HomeworkItem[] = upcomingHomeworkRaw.map((hw) => ({
@@ -1159,6 +1207,7 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
         upcomingHomework,
         upcomingExams,
         subjects,
+        publishedActivities,
     };
 };
 
@@ -1173,6 +1222,7 @@ const createEmptyParentDashboard = (
     attendanceSummary: { ...EMPTY_ATTENDANCE },
     recentDiaryEntries: [],
     upcomingHomework: [],
+    publishedActivities: [],
 });
 
 const getParentDashboard = async (
@@ -1305,10 +1355,13 @@ const getParentDashboard = async (
         submissions.map((sub) => sub.homeworkId?.toString()).filter(Boolean)
     );
 
-    const [recentDiaryEntries, upcomingHomeworkBase] = await Promise.all([
-        enrichDiaries(diaryDocs),
-        enrichHomework(homeworkDocs),
-    ]);
+    const targetClassIds = uniqueObjectIds(targetStudents.map((s) => s.classId));
+    const [recentDiaryEntries, upcomingHomeworkBase, publishedActivities] =
+        await Promise.all([
+            enrichDiaries(diaryDocs),
+            enrichHomework(homeworkDocs),
+            fetchPublishedActivitiesForAudience(["all", "parents"], targetClassIds),
+        ]);
 
     const upcomingHomework = upcomingHomeworkBase.map((hw) => ({
         ...hw,
@@ -1348,39 +1401,112 @@ const getParentDashboard = async (
         attendanceSummary,
         recentDiaryEntries,
         upcomingHomework,
+        publishedActivities,
     };
 };
 
-const getActivityCoordinatorDashboard =
-    async (): Promise<ActivityCoordinatorDashboardData> => {
-        const { startOfToday } = getTodayRange();
-        const activitiesCol = getCollection(COLLECTIONS.ACTIVITIES);
-        const participantsCol = getCollection(COLLECTIONS.ACTIVITY_PARTICIPANTS);
-
-        const [
-            totalActivities,
-            upcomingActivitiesCount,
-            registeredParticipantsCount,
-            upcomingActivityDocs,
-        ] = await Promise.all([
-            activitiesCol.countDocuments({}),
-            activitiesCol.countDocuments({ date: { $gte: startOfToday } }),
-            participantsCol.countDocuments({ status: "registered" }),
-            activitiesCol
-                .find({ date: { $gte: startOfToday } })
-                .sort({ date: 1 })
-                .limit(5)
-                .toArray(),
-        ]);
-
+const getActivityCoordinatorDashboard = async (
+    userId: string
+): Promise<ActivityCoordinatorDashboardData> => {
+    const userObjectId = toObjectId(userId);
+    if (!userObjectId) {
         return {
             role: "activityCoordinator",
-            totalActivities,
-            upcomingActivitiesCount,
-            registeredParticipantsCount,
-            upcomingActivities: mapActivities(upcomingActivityDocs),
+            totalActivities: 0,
+            draftActivities: 0,
+            publishedActivities: 0,
+            upcomingActivitiesCount: 0,
+            ongoingActivitiesCount: 0,
+            completedActivitiesCount: 0,
+            cancelledActivitiesCount: 0,
+            registeredParticipantsCount: 0,
+            recentlyCreatedActivities: [],
+            upcomingActivities: [],
         };
+    }
+
+    const { startOfToday, endOfToday } = getTodayRange();
+    const activitiesCol = getCollection(COLLECTIONS.ACTIVITIES);
+    const participantsCol = getCollection(COLLECTIONS.ACTIVITY_PARTICIPANTS);
+    const ownerFilter: Filter<Document> = {
+        $or: [{ coordinatorId: userObjectId }, { createdBy: userObjectId }],
     };
+
+    const [
+        totalActivities,
+        draftActivities,
+        publishedActivities,
+        upcomingActivitiesCount,
+        ongoingActivitiesCount,
+        completedStatusCount,
+        pastPublishedCount,
+        cancelledActivitiesCount,
+        ownedActivityIds,
+        recentDocs,
+        upcomingDocs,
+    ] = await Promise.all([
+        activitiesCol.countDocuments(ownerFilter),
+        activitiesCol.countDocuments({ ...ownerFilter, status: "draft" }),
+        activitiesCol.countDocuments({ ...ownerFilter, status: "published" }),
+        activitiesCol.countDocuments({
+            ...ownerFilter,
+            status: "published",
+            date: { $gt: endOfToday },
+        }),
+        activitiesCol.countDocuments({
+            ...ownerFilter,
+            status: "published",
+            date: { $gte: startOfToday, $lte: endOfToday },
+        }),
+        activitiesCol.countDocuments({ ...ownerFilter, status: "completed" }),
+        activitiesCol.countDocuments({
+            ...ownerFilter,
+            status: "published",
+            date: { $lt: startOfToday },
+        }),
+        activitiesCol.countDocuments({ ...ownerFilter, status: "cancelled" }),
+        activitiesCol
+            .find(ownerFilter, { projection: { _id: 1 } })
+            .toArray(),
+        activitiesCol
+            .find(ownerFilter)
+            .sort({ createdAt: -1, _id: -1 })
+            .limit(5)
+            .toArray(),
+        activitiesCol
+            .find({
+                ...ownerFilter,
+                status: "published",
+                date: { $gte: startOfToday },
+            })
+            .sort({ date: 1, startTime: 1 })
+            .limit(5)
+            .toArray(),
+    ]);
+
+    const ownedIds = ownedActivityIds.map((d) => d._id);
+    const registeredParticipantsCount =
+        ownedIds.length > 0
+            ? await participantsCol.countDocuments({
+                  activityId: { $in: ownedIds },
+                  status: "registered",
+              })
+            : 0;
+
+    return {
+        role: "activityCoordinator",
+        totalActivities,
+        draftActivities,
+        publishedActivities,
+        upcomingActivitiesCount,
+        ongoingActivitiesCount,
+        completedActivitiesCount: completedStatusCount + pastPublishedCount,
+        cancelledActivitiesCount,
+        registeredParticipantsCount,
+        recentlyCreatedActivities: mapActivities(recentDocs),
+        upcomingActivities: mapActivities(upcomingDocs),
+    };
+};
 
 export const getDashboardDataForUser = async (
     user: AuthenticatedUser,
@@ -1396,7 +1522,7 @@ export const getDashboardDataForUser = async (
         case "parent":
             return getParentDashboard(user.id, selectedStudentId);
         case "activityCoordinator":
-            return getActivityCoordinatorDashboard();
+            return getActivityCoordinatorDashboard(user.id);
         default:
             throw new AppError("Unsupported user role.", 403);
     }

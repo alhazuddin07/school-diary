@@ -37,6 +37,11 @@ export interface ActivityItem {
     description: string;
     date: string;
     location: string;
+    activityType?: string;
+    startTime?: string;
+    endTime?: string;
+    targetAudience?: string;
+    status?: string;
 }
 
 export interface DiaryEntryItem {
@@ -283,6 +288,7 @@ export interface TeacherDashboardData {
     todayAttendanceSummary: AttendanceSummary;
     recentDiaryEntries: DiaryEntryItem[];
     upcomingHomework: (HomeworkItem & { submissionCount?: number })[];
+    publishedActivities: ActivityItem[];
 }
 
 export interface StudentDashboardData {
@@ -299,6 +305,7 @@ export interface StudentDashboardData {
     upcomingHomework: HomeworkItem[];
     upcomingExams: ExamItem[];
     subjects: AssignedSubjectItem[];
+    publishedActivities: ActivityItem[];
 }
 
 export interface ParentDashboardData {
@@ -310,13 +317,20 @@ export interface ParentDashboardData {
     attendanceSummary: AttendanceSummary;
     recentDiaryEntries: DiaryEntryItem[];
     upcomingHomework: HomeworkItem[];
+    publishedActivities: ActivityItem[];
 }
 
 export interface ActivityCoordinatorDashboardData {
     role: "activityCoordinator";
     totalActivities: number;
+    draftActivities: number;
+    publishedActivities: number;
     upcomingActivitiesCount: number;
+    ongoingActivitiesCount: number;
+    completedActivitiesCount: number;
+    cancelledActivitiesCount: number;
     registeredParticipantsCount: number;
+    recentlyCreatedActivities: ActivityItem[];
     upcomingActivities: ActivityItem[];
 }
 

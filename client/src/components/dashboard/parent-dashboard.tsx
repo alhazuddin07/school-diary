@@ -6,6 +6,7 @@ import {
     DiaryEntriesList,
     EmptyState,
     HomeworkList,
+    PublishedActivitiesCard,
     SectionCard,
     StatCard,
 } from "./dashboard-shared";
@@ -270,6 +271,11 @@ export default function ParentDashboard({
                             }
                         />
                     </div>
+
+                    <PublishedActivitiesCard
+                        activities={data.publishedActivities}
+                        description="Published school events for parents and your linked children"
+                    />
                 </div>
             </div>
         </div>

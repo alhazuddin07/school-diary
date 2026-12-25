@@ -82,6 +82,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             description: "Create and manage student homework assignments.",
         },
         {
+            label: "Activities",
+            href: "/dashboard/activities",
+            icon: "Sparkles",
+            description: "Create, publish, and manage school events and activities.",
+        },
+        {
             label: "Reports",
             href: "/dashboard/reports",
             icon: "BarChart3",
@@ -130,6 +136,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             href: "/dashboard/leave-applications",
             icon: "CalendarOff",
             description: "Review student leave requests.",
+        },
+        {
+            label: "Activities",
+            href: "/dashboard/activities",
+            icon: "Sparkles",
+            description: "View published school events and class activities.",
         },
     ],
     student: [
@@ -230,6 +242,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             href: "/dashboard/results",
             icon: "Award",
             description: "View your children's academic results.",
+        },
+        {
+            label: "Activities",
+            href: "/dashboard/activities",
+            icon: "Sparkles",
+            description: "View published school events for your children.",
         },
     ],
     activityCoordinator: [

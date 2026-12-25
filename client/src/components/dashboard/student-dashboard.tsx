@@ -16,6 +16,7 @@ import type { StudentDashboardData } from "@/types/dashboard";
 import {
     AttendanceSummaryCard,
     EmptyState,
+    PublishedActivitiesCard,
     SectionCard,
     StatCard,
     formatDisplayDate,
@@ -434,6 +435,8 @@ export default function StudentDashboard({ data }: StudentDashboardProps) {
                     </SectionCard>
                 </div>
             </div>
+
+            <PublishedActivitiesCard activities={data.publishedActivities} />
         </div>
     );
 }

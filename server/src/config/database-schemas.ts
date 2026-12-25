@@ -315,9 +315,42 @@ const schemas: Record<string, Document> = {
         properties: {
             title: string,
             description: string,
+            activityType: {
+                enum: [
+                    "academic",
+                    "cultural",
+                    "sports",
+                    "competition",
+                    "meeting",
+                    "celebration",
+                    "other",
+                ],
+            },
             coordinatorId: objectId,
+            createdBy: objectId,
             date,
+            eventDateKey: string,
+            startTime: string,
+            endTime: string,
             location: string,
+            targetAudience: {
+                enum: [
+                    "all",
+                    "students",
+                    "teachers",
+                    "parents",
+                    "selected_classes",
+                ],
+            },
+            classIds: {
+                bsonType: "array",
+                items: objectId,
+            },
+            status: {
+                enum: ["draft", "published", "cancelled", "completed"],
+            },
+            createdAt: date,
+            updatedAt: date,
         },
     },
 
