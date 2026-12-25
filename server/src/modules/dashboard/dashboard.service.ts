@@ -19,6 +19,7 @@ import type {
     AttendanceSummary,
     DashboardData,
     DashboardPublishedResultItem,
+    DashboardTimetableItem,
     DiaryEntryItem,
     ExamItem,
     HomeworkItem,
@@ -384,6 +385,68 @@ const fetchRecentPublishedResultsForStudents = async (
     }
 
     return items.slice(0, 5);
+};
+
+const getTodayDayOfWeek = (): string => {
+    const days = [
+        "sunday",
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+    ];
+    return days[new Date().getDay()] ?? "monday";
+};
+
+const fetchTodayTimetable = async (
+    matchFilter: Filter<Document>
+): Promise<DashboardTimetableItem[]> => {
+    const dayOfWeek = getTodayDayOfWeek();
+    const docs = await getCollection(COLLECTIONS.TIMETABLES)
+        .find({ ...matchFilter, dayOfWeek })
+        .sort({ startTime: 1 })
+        .limit(8)
+        .toArray();
+    if (docs.length === 0) return [];
+
+    const classIds = uniqueObjectIds(docs.map((d) => d.classId));
+    const sectionIds = uniqueObjectIds(docs.map((d) => d.sectionId));
+    const subjectIds = uniqueObjectIds(docs.map((d) => d.subjectId));
+    const teacherIds = uniqueObjectIds(docs.map((d) => d.teacherId));
+
+    const [classMap, sectionMap, subjectMap, teacherDocs] = await Promise.all([
+        fetchNameMap(COLLECTIONS.CLASSES, classIds),
+        fetchNameMap(COLLECTIONS.SECTIONS, sectionIds),
+        fetchNameMap(COLLECTIONS.SUBJECTS, subjectIds),
+        teacherIds.length > 0
+            ? getCollection(COLLECTIONS.TEACHERS)
+                  .find({ _id: { $in: teacherIds } }, { projection: { _id: 1, userId: 1 } })
+                  .toArray()
+            : Promise.resolve([]),
+    ]);
+    const tUserIds = uniqueObjectIds(teacherDocs.map((t) => t.userId));
+    const tUserMap = await fetchNameMap(COLLECTIONS.USERS, tUserIds);
+    const tNameMap = new Map<string, string>();
+    for (const t of teacherDocs) {
+        if (t.userId instanceof ObjectId) {
+            const n = tUserMap.get(t.userId.toString());
+            if (n) tNameMap.set(t._id.toString(), n);
+        }
+    }
+
+    return docs.map((d) => ({
+        id: d._id.toString(),
+        dayOfWeek: String(d.dayOfWeek ?? dayOfWeek),
+        startTime: String(d.startTime ?? ""),
+        endTime: String(d.endTime ?? ""),
+        subjectName: d.subjectId ? subjectMap.get(d.subjectId.toString()) ?? null : null,
+        className: d.classId ? classMap.get(d.classId.toString()) ?? null : null,
+        sectionName: d.sectionId ? sectionMap.get(d.sectionId.toString()) ?? null : null,
+        teacherName: d.teacherId ? tNameMap.get(d.teacherId.toString()) ?? null : null,
+        room: typeof d.room === "string" && d.room ? d.room : null,
+    }));
 };
 
 const computeAttendancePct = (summary: AttendanceSummary): number | null => {
@@ -836,6 +899,7 @@ const createEmptyTeacherDashboard = (
     upcomingHomework: [],
     publishedActivities: [],
     recentNotices: [],
+    todayTimetable: [],
 });
 
 const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData> => {
@@ -969,6 +1033,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         submissionCounts,
         publishedActivities,
         recentNotices,
+        todayTimetable,
     ] = await Promise.all([
         fetchNameMap(COLLECTIONS.USERS, studentUserIds),
         enrichDiaries(diaryDocs),
@@ -983,6 +1048,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
             : Promise.resolve([]),
         fetchPublishedActivitiesForAudience(["all", "teachers"], classIds),
         fetchPublishedNoticesForAudience(["all", "teachers"], classIds),
+        fetchTodayTimetable({ teacherId: teacherProfile._id }),
     ]);
 
     const submissionCountMap = new Map<string, number>();
@@ -1067,6 +1133,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         upcomingHomework,
         publishedActivities,
         recentNotices,
+        todayTimetable,
     };
 };
 
@@ -1090,6 +1157,7 @@ const createEmptyStudentDashboard = (
     publishedActivities: [],
     recentNotices: [],
     recentPublishedResults: [],
+    todayTimetable: [],
 });
 
 const getStudentDashboard = async (userId: string): Promise<StudentDashboardData> => {
@@ -1215,6 +1283,7 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
         publishedActivities,
         recentNotices,
         recentPublishedResults,
+        todayTimetable,
     ] = await Promise.all([
         enrichDiaries(diaryDocs),
         enrichHomework(upcomingHwDocs),
@@ -1235,6 +1304,10 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
             student.classId instanceof ObjectId ? [student.classId] : []
         ),
         fetchRecentPublishedResultsForStudents([student]),
+        fetchTodayTimetable({
+            classId: student.classId,
+            sectionId: student.sectionId,
+        }),
     ]);
 
     const upcomingHomework: HomeworkItem[] = upcomingHomeworkRaw.map((hw) => ({
@@ -1364,6 +1437,7 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
         publishedActivities,
         recentNotices,
         recentPublishedResults,
+        todayTimetable,
     };
 };
 
@@ -1381,6 +1455,7 @@ const createEmptyParentDashboard = (
     publishedActivities: [],
     recentNotices: [],
     recentPublishedResults: [],
+    todayTimetable: [],
 });
 
 const getParentDashboard = async (
@@ -1520,12 +1595,16 @@ const getParentDashboard = async (
         publishedActivities,
         recentNotices,
         recentPublishedResults,
+        todayTimetable,
     ] = await Promise.all([
         enrichDiaries(diaryDocs),
         enrichHomework(homeworkDocs),
         fetchPublishedActivitiesForAudience(["all", "parents"], targetClassIds),
         fetchPublishedNoticesForAudience(["all", "parents"], targetClassIds),
         fetchRecentPublishedResultsForStudents(targetStudents),
+        classSectionFilters.length > 0
+            ? fetchTodayTimetable({ $or: classSectionFilters })
+            : Promise.resolve([]),
     ]);
 
     const upcomingHomework = upcomingHomeworkBase.map((hw) => ({
@@ -1569,6 +1648,7 @@ const getParentDashboard = async (
         publishedActivities,
         recentNotices,
         recentPublishedResults,
+        todayTimetable,
     };
 };
 

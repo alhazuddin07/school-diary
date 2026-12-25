@@ -20,5 +20,6 @@ export const COLLECTIONS = {
     ACTIVITIES: "activities",
     ACTIVITY_PARTICIPANTS: "activityParticipants",
     NOTICES: "notices",
+    TIMETABLES: "timetables",
     NOTIFICATIONS: "notifications",
 } as const;

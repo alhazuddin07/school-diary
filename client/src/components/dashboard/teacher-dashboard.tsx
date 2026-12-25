@@ -18,6 +18,7 @@ import {
     RecentNoticesCard,
     SectionCard,
     StatCard,
+    TodayTimetableCard,
     formatDisplayDate,
 } from "./dashboard-shared";
 
@@ -255,6 +256,11 @@ export default function TeacherDashboard({ data }: TeacherDashboardProps) {
                     )}
                 </SectionCard>
             </div>
+
+            <TodayTimetableCard
+                items={data.todayTimetable}
+                description="Your teaching periods scheduled for today"
+            />
 
             <PublishedActivitiesCard
                 activities={data.publishedActivities}

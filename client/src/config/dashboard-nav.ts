@@ -88,6 +88,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             description: "Schedule exams, enter marks, and publish results.",
         },
         {
+            label: "Timetable",
+            href: "/dashboard/timetable",
+            icon: "CalendarClock",
+            description: "Manage weekly class and teacher schedules.",
+        },
+        {
             label: "Activities",
             href: "/dashboard/activities",
             icon: "Sparkles",
@@ -148,6 +154,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             href: "/dashboard/exams",
             icon: "FileQuestion",
             description: "Enter and manage marks for assigned exams.",
+        },
+        {
+            label: "Timetable",
+            href: "/dashboard/timetable",
+            icon: "CalendarClock",
+            description: "View your weekly teaching schedule.",
         },
         {
             label: "Leave Applications",
@@ -218,6 +230,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             description: "View your published exam results and grades.",
         },
         {
+            label: "Timetable",
+            href: "/dashboard/timetable",
+            icon: "CalendarClock",
+            description: "View your weekly class timetable.",
+        },
+        {
             label: "Activities",
             href: "/dashboard/activities",
             icon: "Sparkles",
@@ -272,6 +290,12 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             href: "/dashboard/results",
             icon: "Award",
             description: "View your children's academic results.",
+        },
+        {
+            label: "Timetable",
+            href: "/dashboard/timetable",
+            icon: "CalendarClock",
+            description: "View your children's weekly class routines.",
         },
         {
             label: "Activities",

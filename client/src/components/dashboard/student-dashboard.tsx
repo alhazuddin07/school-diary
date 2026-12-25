@@ -21,6 +21,7 @@ import {
     RecentNoticesCard,
     SectionCard,
     StatCard,
+    TodayTimetableCard,
     formatDisplayDate,
 } from "./dashboard-shared";
 
@@ -437,6 +438,8 @@ export default function StudentDashboard({ data }: StudentDashboardProps) {
                     </SectionCard>
                 </div>
             </div>
+
+            <TodayTimetableCard items={data.todayTimetable} />
 
             <PublishedResultsCard results={data.recentPublishedResults} />
 

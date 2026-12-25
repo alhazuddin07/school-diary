@@ -6,6 +6,7 @@ import type {
     ActivityItem,
     AttendanceSummary,
     DashboardPublishedResultItem,
+    DashboardTimetableItem,
     DiaryEntryItem,
     HomeworkItem,
     NoticeDashboardItem,
@@ -443,6 +444,62 @@ export function PublishedResultsCard({
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
                 >
                     View Detailed Results
+                    <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+            </div>
+        </SectionCard>
+    );
+}
+
+export function TodayTimetableCard({
+    items,
+    description = "Today's scheduled classes",
+}: {
+    items: DashboardTimetableItem[];
+    description?: string;
+}) {
+    return (
+        <SectionCard title="Today's Timetable" description={description}>
+            {items.length === 0 ? (
+                <EmptyState
+                    title="No classes scheduled for today"
+                    description="Your scheduled periods for today will appear here."
+                />
+            ) : (
+                <ul className="divide-y divide-gray-100">
+                    {items.map((item) => (
+                        <li
+                            key={item.id}
+                            className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
+                        >
+                            <div>
+                                <h4 className="font-medium text-gray-900">
+                                    {item.subjectName ?? "Subject"}
+                                </h4>
+                                <p className="text-xs text-gray-500">
+                                    {item.className}
+                                    {item.sectionName
+                                        ? ` - ${item.sectionName}`
+                                        : ""}
+                                    {item.teacherName
+                                        ? ` • ${item.teacherName}`
+                                        : ""}
+                                    {item.room ? ` • ${item.room}` : ""}
+                                </p>
+                            </div>
+                            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
+                                {item.startTime} – {item.endTime}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <div className="mt-4 border-t border-gray-100 pt-3">
+                <Link
+                    href="/dashboard/timetable"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                >
+                    View Weekly Timetable
                     <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
             </div>

@@ -120,6 +120,18 @@ export interface HomeworkItem {
     isSubmitted?: boolean;
 }
 
+export interface DashboardTimetableItem {
+    id: string;
+    dayOfWeek: string;
+    startTime: string;
+    endTime: string;
+    subjectName: string | null;
+    className: string | null;
+    sectionName: string | null;
+    teacherName: string | null;
+    room: string | null;
+}
+
 export interface ExamItem {
     id: string;
     name: string;
@@ -314,6 +326,7 @@ export interface TeacherDashboardData {
     upcomingHomework: (HomeworkItem & { submissionCount?: number })[];
     publishedActivities: ActivityItem[];
     recentNotices: NoticeDashboardItem[];
+    todayTimetable: DashboardTimetableItem[];
 }
 
 export interface StudentDashboardData {
@@ -333,6 +346,7 @@ export interface StudentDashboardData {
     publishedActivities: ActivityItem[];
     recentNotices: NoticeDashboardItem[];
     recentPublishedResults: DashboardPublishedResultItem[];
+    todayTimetable: DashboardTimetableItem[];
 }
 
 export interface ParentDashboardData {
@@ -347,6 +361,7 @@ export interface ParentDashboardData {
     publishedActivities: ActivityItem[];
     recentNotices: NoticeDashboardItem[];
     recentPublishedResults: DashboardPublishedResultItem[];
+    todayTimetable: DashboardTimetableItem[];
 }
 
 export interface ActivityCoordinatorDashboardData {

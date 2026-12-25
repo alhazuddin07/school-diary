@@ -465,6 +465,42 @@ const schemas: Record<string, Document> = {
         },
     },
 
+    [COLLECTIONS.TIMETABLES]: {
+        bsonType: "object",
+        required: [
+            "classId",
+            "sectionId",
+            "subjectId",
+            "teacherId",
+            "dayOfWeek",
+            "startTime",
+            "endTime",
+        ],
+        properties: {
+            classId: objectId,
+            sectionId: objectId,
+            subjectId: objectId,
+            teacherId: objectId,
+            dayOfWeek: {
+                enum: [
+                    "monday",
+                    "tuesday",
+                    "wednesday",
+                    "thursday",
+                    "friday",
+                    "saturday",
+                    "sunday",
+                ],
+            },
+            startTime: string,
+            endTime: string,
+            room: string,
+            createdBy: objectId,
+            createdAt: date,
+            updatedAt: date,
+        },
+    },
+
     [COLLECTIONS.NOTIFICATIONS]: {
         bsonType: "object",
         required: ["userId", "title", "message", "isRead", "createdAt"],

@@ -16,6 +16,7 @@ import studentsRouter from "../modules/students/students.route.js";
 import subjectsRouter from "../modules/subjects/subjects.route.js";
 import teacherAssignmentsRouter from "../modules/teacher-assignments/teacher-assignments.route.js";
 import teachersRouter from "../modules/teachers/teachers.route.js";
+import timetableRouter from "../modules/timetable/timetable.route.js";
 import healthRouter from "./health.route.js";
 
 const router = Router();
@@ -64,6 +65,9 @@ v1Router.use("/notices", noticesRouter);
 
 // Exams & Results management
 v1Router.use("/exams", examsRouter);
+
+// Timetable management
+v1Router.use("/timetable", timetableRouter);
 
 // Mount versioned routes
 router.use("/v1", v1Router);

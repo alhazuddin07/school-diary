@@ -11,6 +11,7 @@ import {
     RecentNoticesCard,
     SectionCard,
     StatCard,
+    TodayTimetableCard,
 } from "./dashboard-shared";
 
 interface ParentDashboardProps {
@@ -273,6 +274,11 @@ export default function ParentDashboard({
                             }
                         />
                     </div>
+
+                    <TodayTimetableCard
+                        items={data.todayTimetable}
+                        description="Today's class periods for your linked children"
+                    />
 
                     <PublishedResultsCard
                         results={data.recentPublishedResults}

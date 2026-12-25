@@ -169,6 +169,18 @@ export const createDatabaseIndexes = async (): Promise<void> => {
             { key: { classIds: 1 } },
         ]);
 
+        // Timetables
+        await db.collection(COLLECTIONS.TIMETABLES).createIndexes([
+            {
+                key: { classId: 1, sectionId: 1, dayOfWeek: 1, startTime: 1 },
+                unique: true,
+            },
+            {
+                key: { teacherId: 1, dayOfWeek: 1, startTime: 1 },
+                unique: true,
+            },
+        ]);
+
         // Notifications
         await db.collection(COLLECTIONS.NOTIFICATIONS).createIndexes([
             { key: { userId: 1, createdAt: -1 } },
