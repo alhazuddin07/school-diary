@@ -393,3 +393,78 @@ export const assignSubjectClasses = async (
 
     return getSubjectById(id);
 };
+
+export const deleteSubject = async (id: string): Promise<{ id: string }> => {
+    const subjectObjectId = toObjectId(id);
+    const subjectsCol = getCollection(COLLECTIONS.SUBJECTS);
+
+    const existing = await subjectsCol.findOne(
+        { _id: subjectObjectId },
+        { projection: { _id: 1 } }
+    );
+    if (!existing) {
+        throw new AppError("Subject not found.", 404);
+    }
+
+    const [
+        teacherAssignmentRef,
+        dailyDiaryRef,
+        homeworkRef,
+        examRef,
+        resultRef,
+        studyPlanRef,
+        timetableRef,
+    ] = await Promise.all([
+        getCollection(COLLECTIONS.TEACHER_ASSIGNMENTS).findOne(
+            { subjectId: subjectObjectId },
+            { projection: { _id: 1 } }
+        ),
+        getCollection(COLLECTIONS.DAILY_DIARIES).findOne(
+            { subjectId: subjectObjectId },
+            { projection: { _id: 1 } }
+        ),
+        getCollection(COLLECTIONS.HOMEWORK).findOne(
+            { subjectId: subjectObjectId },
+            { projection: { _id: 1 } }
+        ),
+        getCollection(COLLECTIONS.EXAMS).findOne(
+            { subjectIds: subjectObjectId },
+            { projection: { _id: 1 } }
+        ),
+        getCollection(COLLECTIONS.RESULTS).findOne(
+            { subjectId: subjectObjectId },
+            { projection: { _id: 1 } }
+        ),
+        getCollection(COLLECTIONS.STUDY_PLANS).findOne(
+            { subjectId: subjectObjectId },
+            { projection: { _id: 1 } }
+        ),
+        getCollection(COLLECTIONS.TIMETABLES).findOne(
+            { subjectId: subjectObjectId },
+            { projection: { _id: 1 } }
+        ),
+    ]);
+
+    const usedIn: string[] = [];
+    if (teacherAssignmentRef) usedIn.push("teacher assignments");
+    if (dailyDiaryRef) usedIn.push("daily diaries");
+    if (homeworkRef) usedIn.push("homework");
+    if (examRef) usedIn.push("exams");
+    if (resultRef) usedIn.push("results");
+    if (studyPlanRef) usedIn.push("study plans");
+    if (timetableRef) usedIn.push("timetables");
+
+    if (usedIn.length > 0) {
+        throw new AppError(
+            `Cannot delete subject because it is currently in use by ${usedIn.join(", ")}. You can deactivate it instead.`,
+            409
+        );
+    }
+
+    const result = await subjectsCol.deleteOne({ _id: subjectObjectId });
+    if (result.deletedCount === 0) {
+        throw new AppError("Subject not found.", 404);
+    }
+
+    return { id };
+};

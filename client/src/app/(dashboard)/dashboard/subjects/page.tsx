@@ -10,8 +10,10 @@ import {
     Plus,
     Power,
     Search,
+    Trash2,
 } from "lucide-react";
 
+import SubjectDeleteDialog from "@/components/subjects/subject-delete-dialog";
 import SubjectDetailsModal from "@/components/subjects/subject-details-modal";
 import SubjectFormModal from "@/components/subjects/subject-form-modal";
 import SubjectStatusDialog from "@/components/subjects/subject-status-dialog";
@@ -52,6 +54,7 @@ export default function SubjectsPage() {
     const [editingSubject, setEditingSubject] = useState<SubjectItem | null>(null);
     const [detailsSubjectId, setDetailsSubjectId] = useState<string | null>(null);
     const [statusTarget, setStatusTarget] = useState<SubjectItem | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<SubjectItem | null>(null);
 
     const [refreshKey, setRefreshKey] = useState(0);
 
@@ -372,7 +375,7 @@ export default function SubjectsPage() {
                                                     onClick={() => setStatusTarget(subject)}
                                                     className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
                                                         subject.isActive
-                                                            ? "border-red-200 text-red-700 hover:bg-red-50"
+                                                            ? "border-amber-200 text-amber-700 hover:bg-amber-50"
                                                             : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
                                                     }`}
                                                 >
@@ -380,6 +383,14 @@ export default function SubjectsPage() {
                                                     {subject.isActive
                                                         ? "Deactivate"
                                                         : "Activate"}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setDeleteTarget(subject)}
+                                                    className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                                                >
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                    Delete
                                                 </button>
                                             </div>
                                         </td>
@@ -449,6 +460,12 @@ export default function SubjectsPage() {
             <SubjectStatusDialog
                 subject={statusTarget}
                 onClose={() => setStatusTarget(null)}
+                onSuccess={handleMutationSuccess}
+            />
+
+            <SubjectDeleteDialog
+                subject={deleteTarget}
+                onClose={() => setDeleteTarget(null)}
                 onSuccess={handleMutationSuccess}
             />
 

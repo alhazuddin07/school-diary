@@ -177,3 +177,26 @@ export const assignSubjectClasses = async (
         next(error);
     }
 };
+
+export const deleteSubject = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        const parsedId = subjectObjectIdSchema.safeParse(req.params.id);
+        if (!parsedId.success) {
+            return next(new AppError("Invalid subject ID format.", 400));
+        }
+
+        const deleted = await subjectService.deleteSubject(parsedId.data);
+
+        res.status(200).json({
+            success: true,
+            message: "Subject deleted successfully.",
+            data: deleted,
+        });
+    } catch (error) {
+        next(error);
+    }
+};

@@ -104,3 +104,9 @@ export function assignSubjectClasses(
         }
     );
 }
+
+export function deleteSubject(id: string): Promise<{ id: string }> {
+    return requestSubjectApi<{ id: string }>(`/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+    });
+}
