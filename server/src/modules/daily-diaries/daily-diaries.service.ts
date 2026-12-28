@@ -560,10 +560,10 @@ export const listDailyDiaries = async (
         };
     }
 
-    if (query.classId) {
+    if (query.classId && (user.role === "admin" || user.role === "teacher")) {
         matchFilter.classId = toObjectId(query.classId, "classId");
     }
-    if (query.sectionId) {
+    if (query.sectionId && (user.role === "admin" || user.role === "teacher")) {
         matchFilter.sectionId = toObjectId(query.sectionId, "sectionId");
     }
     if (query.subjectId) {
