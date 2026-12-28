@@ -530,12 +530,20 @@ export default function ParentDashboard({
 
                     <PublishedActivitiesCard
                         activities={data.publishedActivities}
-                        description="Published school events for parents and your linked children"
+                        description={
+                            data.linkedChildren.length > 0
+                                ? "Published school events for parents and your linked children"
+                                : "Published school events for parents"
+                        }
                     />
 
                     <RecentNoticesCard
                         notices={data.recentNotices}
-                        description="Published notices for parents and your linked children"
+                        description={
+                            data.linkedChildren.length > 0
+                                ? "Published notices for parents and your linked children"
+                                : "Published notices for parents"
+                        }
                     />
                 </div>
             </div>

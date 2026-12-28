@@ -1544,6 +1544,18 @@ const getParentDashboard = async (
         return createEmptyParentDashboard(true, false);
     }
 
+    // Active parents without any active linked children still receive
+    // general-audience ("all"/"parents") notices and activities,
+    // matching the notices/activities list visibility rules. No
+    // class-targeted items are included (empty class list).
+    const fetchGeneralAudienceItems = async () => {
+        const [publishedActivities, recentNotices] = await Promise.all([
+            fetchPublishedActivitiesForAudience(["all", "parents"], []),
+            fetchPublishedNoticesForAudience(["all", "parents"], []),
+        ]);
+        return { publishedActivities, recentNotices };
+    };
+
     // Strictly query only children linked to this authenticated parent profile
     const parentLinks = await getCollection(COLLECTIONS.PARENT_STUDENTS)
         .find({ parentId: parentProfile._id })
@@ -1551,7 +1563,10 @@ const getParentDashboard = async (
 
     const linkedStudentIds = uniqueObjectIds(parentLinks.map((link) => link.studentId));
     if (linkedStudentIds.length === 0) {
-        return createEmptyParentDashboard(true, true);
+        return {
+            ...createEmptyParentDashboard(true, true),
+            ...(await fetchGeneralAudienceItems()),
+        };
     }
 
     const students = await getCollection(COLLECTIONS.STUDENTS)
@@ -1564,6 +1579,7 @@ const getParentDashboard = async (
         return {
             ...createEmptyParentDashboard(true, true),
             inactiveLinkedCount,
+            ...(await fetchGeneralAudienceItems()),
         };
     }
 
