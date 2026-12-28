@@ -145,6 +145,9 @@ export interface ExamItem {
     startDate: string;
     endDate: string;
     className: string | null;
+    sectionName?: string | null;
+    subjectNames?: string[];
+    childNames?: string[];
 }
 
 export interface DashboardPublishedResultItem {
@@ -365,6 +368,7 @@ export interface ParentDashboardData {
     attendanceSummary: AttendanceSummary;
     recentDiaryEntries: DiaryEntryItem[];
     upcomingHomework: HomeworkItem[];
+    upcomingExams: ExamItem[];
     publishedActivities: ActivityItem[];
     recentNotices: NoticeDashboardItem[];
     recentPublishedResults: DashboardPublishedResultItem[];

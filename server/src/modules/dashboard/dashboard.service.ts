@@ -1477,6 +1477,7 @@ const createEmptyParentDashboard = (
     attendanceSummary: { ...EMPTY_ATTENDANCE },
     recentDiaryEntries: [],
     upcomingHomework: [],
+    upcomingExams: [],
     publishedActivities: [],
     recentNotices: [],
     recentPublishedResults: [],
@@ -1596,6 +1597,32 @@ const getParentDashboard = async (
 
     const { startOfToday } = getTodayRange();
 
+    // Mirror the exam-list/student-dashboard visibility rules per child:
+    // scheduled/published only, class match, class-wide (no section) or
+    // own-section exams, and not yet ended. Children without a valid
+    // ObjectId classId contribute no exams.
+    const examFiltersByChild = targetStudents
+        .filter((child) => child.classId instanceof ObjectId)
+        .map((child) => ({
+            child,
+            filter: {
+                status: { $in: ["scheduled", "published"] },
+                classId: child.classId,
+                $or:
+                    child.sectionId instanceof ObjectId
+                        ? [
+                              { sectionId: { $exists: false } },
+                              { sectionId: null },
+                              { sectionId: child.sectionId },
+                          ]
+                        : [
+                              { sectionId: { $exists: false } },
+                              { sectionId: null },
+                          ],
+                endDate: { $gte: startOfToday },
+            } as Filter<Document>,
+        }));
+
     const [
         userMap,
         classMap,
@@ -1603,6 +1630,7 @@ const getParentDashboard = async (
         attendanceSummary,
         diaryDocsByGroup,
         homeworkDocsByGroup,
+        examDocsByChild,
     ] = await Promise.all([
             fetchNameMap(COLLECTIONS.USERS, allChildUserIds),
             fetchNameMap(COLLECTIONS.CLASSES, allClassIds),
@@ -1628,6 +1656,17 @@ const getParentDashboard = async (
                                   dueDate: { $gte: startOfToday },
                               })
                               .sort({ dueDate: 1 })
+                              .limit(5)
+                              .toArray()
+                      )
+                  )
+                : Promise.resolve([]),
+            examFiltersByChild.length > 0
+                ? Promise.all(
+                      examFiltersByChild.map(({ filter }) =>
+                          getCollection(COLLECTIONS.EXAMS)
+                              .find(filter)
+                              .sort({ startDate: 1 })
                               .limit(5)
                               .toArray()
                       )
@@ -1696,6 +1735,59 @@ const getParentDashboard = async (
     homeworkDocs.sort(
         (a, b) => docTimeValue(a.dueDate) - docTimeValue(b.dueDate)
     );
+
+    const examAttribution = new Map<string, string[]>();
+    examFiltersByChild.forEach(({ child }, childIndex) => {
+        const name = childNameOf(child);
+        for (const doc of examDocsByChild[childIndex] ?? []) {
+            const id = doc._id.toString();
+            const existing = examAttribution.get(id) ?? [];
+            if (!existing.includes(name)) {
+                existing.push(name);
+            }
+            examAttribution.set(id, existing);
+        }
+    });
+
+    const examDocs = mergeDocsByGroup(examDocsByChild);
+    examDocs.sort(
+        (a, b) => docTimeValue(a.startDate) - docTimeValue(b.startDate)
+    );
+
+    const examSubjectIds = uniqueObjectIds(
+        examDocs.flatMap((doc) =>
+            Array.isArray(doc.subjectIds) ? doc.subjectIds : []
+        )
+    );
+    const examSubjectMap =
+        examSubjectIds.length > 0
+            ? await fetchNameMap(COLLECTIONS.SUBJECTS, examSubjectIds)
+            : new Map<string, string>();
+
+    const upcomingExams: ExamItem[] = examDocs.map((doc) => ({
+        id: doc._id.toString(),
+        name: String(doc.name ?? ""),
+        academicYear: String(doc.academicYear ?? ""),
+        startDate: toIsoString(doc.startDate),
+        endDate: toIsoString(doc.endDate),
+        className:
+            doc.classId instanceof ObjectId
+                ? classMap.get(doc.classId.toString()) ?? null
+                : null,
+        sectionName:
+            doc.sectionId instanceof ObjectId
+                ? sectionMap.get(doc.sectionId.toString()) ?? null
+                : null,
+        subjectNames: Array.isArray(doc.subjectIds)
+            ? doc.subjectIds
+                  .filter(
+                      (sid): sid is ObjectId => sid instanceof ObjectId
+                  )
+                  .map((sid) => examSubjectMap.get(sid.toString()))
+                  .filter((name): name is string => Boolean(name))
+            : [],
+        childNames: examAttribution.get(doc._id.toString()) ?? [],
+    }));
 
     const homeworkIds = homeworkDocs.map((hw) => hw._id);
     const submissions =
@@ -1878,6 +1970,7 @@ const getParentDashboard = async (
         attendanceSummary,
         recentDiaryEntries: attributedDiaryEntries,
         upcomingHomework,
+        upcomingExams,
         publishedActivities,
         recentNotices,
         recentPublishedResults,

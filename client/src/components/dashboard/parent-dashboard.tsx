@@ -1,4 +1,10 @@
-import { BookOpen, ClipboardCheck, FileText, Users } from "lucide-react";
+import {
+    BookOpen,
+    ClipboardCheck,
+    FileText,
+    GraduationCap,
+    Users,
+} from "lucide-react";
 
 import type { ParentDashboardData } from "@/types/dashboard";
 import {
@@ -431,6 +437,85 @@ export default function ParentDashboard({
                             )}
                         </SectionCard>
                     </div>
+
+                    <SectionCard
+                        title="Upcoming Exams"
+                        description={
+                            selectedChild
+                                ? `Scheduled exams for ${selectedChild.name}`
+                                : "Scheduled exams for your linked children"
+                        }
+                    >
+                        {data.upcomingExams.length === 0 ? (
+                            <EmptyState
+                                title="No upcoming exams"
+                                description={
+                                    selectedChild
+                                        ? `No upcoming exams are scheduled for ${selectedChild.name}.`
+                                        : "No upcoming exams are scheduled for your linked children."
+                                }
+                            />
+                        ) : (
+                            <ul className="divide-y divide-gray-100">
+                                {data.upcomingExams.map((exam) => (
+                                    <li
+                                        key={exam.id}
+                                        className="flex flex-wrap items-start justify-between gap-2 py-3 first:pt-0 last:pb-0"
+                                    >
+                                        <div>
+                                            <h4 className="flex items-center gap-1.5 font-medium text-gray-900">
+                                                <GraduationCap className="h-4 w-4 text-purple-600" />
+                                                {exam.name}
+                                            </h4>
+                                            <p className="mt-0.5 text-xs text-gray-500">
+                                                {showChildAttribution &&
+                                                exam.childNames?.length ? (
+                                                    <>
+                                                        <span className="font-medium text-blue-700">
+                                                            {exam.childNames.join(
+                                                                ", "
+                                                            )}
+                                                        </span>
+                                                        {" • "}
+                                                    </>
+                                                ) : null}
+                                                {exam.className
+                                                    ? `${exam.className}${
+                                                          exam.sectionName
+                                                              ? ` - ${exam.sectionName}`
+                                                              : ""
+                                                      } • `
+                                                    : ""}
+                                                Academic Year:{" "}
+                                                {exam.academicYear}
+                                            </p>
+                                            {exam.subjectNames?.length ? (
+                                                <div className="mt-1.5 flex flex-wrap gap-2 text-xs text-gray-500">
+                                                    {exam.subjectNames.map(
+                                                        (subject, index) => (
+                                                            <span
+                                                                key={`${subject}-${index}`}
+                                                                className="rounded bg-gray-100 px-2 py-0.5"
+                                                            >
+                                                                {subject}
+                                                            </span>
+                                                        )
+                                                    )}
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                        <span className="rounded-full bg-purple-50 px-3 py-1 text-xs font-medium text-purple-700">
+                                            {formatDisplayDate(
+                                                exam.startDate
+                                            )}{" "}
+                                            –{" "}
+                                            {formatDisplayDate(exam.endDate)}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </SectionCard>
 
                     <TodayTimetableCard
                         items={data.todayTimetable}
