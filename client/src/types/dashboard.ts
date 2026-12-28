@@ -1,3 +1,5 @@
+import type { ChildHomeworkStatus } from "./homework";
+
 export const USER_ROLES = [
     "admin",
     "teacher",
@@ -118,6 +120,7 @@ export interface HomeworkItem {
     sectionName: string | null;
     subjectName: string | null;
     isSubmitted?: boolean;
+    childSubmissions?: ChildHomeworkStatus[];
 }
 
 export interface DashboardTimetableItem {

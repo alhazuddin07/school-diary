@@ -5,13 +5,13 @@ import {
     AttendanceSummaryCard,
     DiaryEntriesList,
     EmptyState,
-    HomeworkList,
     PublishedActivitiesCard,
     PublishedResultsCard,
     RecentNoticesCard,
     SectionCard,
     StatCard,
     TodayTimetableCard,
+    formatDisplayDate,
 } from "./dashboard-shared";
 
 interface ParentDashboardProps {
@@ -265,14 +265,153 @@ export default function ParentDashboard({
                                     : "No diary entries are available for your linked children."
                             }
                         />
-                        <HomeworkList
-                            items={data.upcomingHomework}
-                            emptyDescription={
-                                selectedChild
-                                    ? `No upcoming homework is due for ${selectedChild.name}.`
-                                    : "No upcoming homework is due for your linked children."
-                            }
-                        />
+                        <SectionCard
+                            title="Upcoming Homework"
+                            description="Assignments with upcoming due dates"
+                        >
+                            {data.upcomingHomework.length === 0 ? (
+                                <EmptyState
+                                    title="No upcoming homework"
+                                    description={
+                                        selectedChild
+                                            ? `No upcoming homework is due for ${selectedChild.name}.`
+                                            : "No upcoming homework is due for your linked children."
+                                    }
+                                />
+                            ) : (
+                                <ul className="divide-y divide-gray-100">
+                                    {data.upcomingHomework.map((hw) => (
+                                        <li
+                                            key={hw.id}
+                                            className="py-3 first:pt-0 last:pb-0"
+                                        >
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <h4 className="font-medium text-gray-900">
+                                                    {hw.title}
+                                                </h4>
+                                                <div className="flex items-center gap-1.5">
+                                                    {!hw.childSubmissions
+                                                        ?.length &&
+                                                        hw.isSubmitted !==
+                                                            undefined && (
+                                                            <span
+                                                                className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                                                                    hw.isSubmitted
+                                                                        ? "bg-emerald-50 text-emerald-700"
+                                                                        : "bg-amber-50 text-amber-700"
+                                                                }`}
+                                                            >
+                                                                {hw.isSubmitted
+                                                                    ? "Submitted"
+                                                                    : "Pending"}
+                                                            </span>
+                                                        )}
+                                                    <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                                                        Due{" "}
+                                                        {formatDisplayDate(
+                                                            hw.dueDate
+                                                        )}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            {hw.description && (
+                                                <p className="mt-1 line-clamp-2 text-sm text-gray-600">
+                                                    {hw.description}
+                                                </p>
+                                            )}
+                                            <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+                                                {hw.subjectName && (
+                                                    <span className="rounded bg-gray-100 px-2 py-0.5">
+                                                        {hw.subjectName}
+                                                    </span>
+                                                )}
+                                                {hw.className && (
+                                                    <span className="rounded bg-gray-100 px-2 py-0.5">
+                                                        {hw.className}
+                                                        {hw.sectionName
+                                                            ? ` - ${hw.sectionName}`
+                                                            : ""}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {hw.childSubmissions &&
+                                                hw.childSubmissions.length >
+                                                    0 && (
+                                                    <div className="mt-2 space-y-1.5">
+                                                        {hw.childSubmissions.map(
+                                                            (cs) => (
+                                                                <div
+                                                                    key={
+                                                                        cs.studentId
+                                                                    }
+                                                                    className="flex flex-wrap items-center gap-2 text-xs"
+                                                                >
+                                                                    <span className="font-semibold text-gray-900">
+                                                                        {
+                                                                            cs.studentName
+                                                                        }
+                                                                    </span>
+                                                                    <span
+                                                                        className={`rounded-full px-2.5 py-0.5 font-medium ${
+                                                                            cs.evaluationStatus ===
+                                                                            "evaluated"
+                                                                                ? "bg-emerald-100 text-emerald-800"
+                                                                                : cs.evaluationStatus ===
+                                                                                    "returned"
+                                                                                  ? "bg-amber-100 text-amber-800"
+                                                                                  : cs.isSubmitted
+                                                                                    ? "bg-blue-50 text-blue-700"
+                                                                                    : "bg-amber-50 text-amber-700"
+                                                                        }`}
+                                                                    >
+                                                                        {cs.evaluationStatus ===
+                                                                        "evaluated"
+                                                                            ? "Evaluated"
+                                                                            : cs.evaluationStatus ===
+                                                                                "returned"
+                                                                              ? "Returned"
+                                                                              : cs.isSubmitted
+                                                                                ? "Submitted (Pending)"
+                                                                                : "Pending"}
+                                                                    </span>
+                                                                    {cs.evaluationStatus ===
+                                                                        "evaluated" &&
+                                                                        cs.marks !==
+                                                                            null &&
+                                                                        cs.maxMarks !==
+                                                                            null && (
+                                                                            <span className="font-semibold text-emerald-700">
+                                                                                {
+                                                                                    cs.marks
+                                                                                }{" "}
+                                                                                /{" "}
+                                                                                {
+                                                                                    cs.maxMarks
+                                                                                }
+                                                                                {cs.percentage !==
+                                                                                null
+                                                                                    ? ` (${cs.percentage}%)`
+                                                                                    : ""}
+                                                                            </span>
+                                                                        )}
+                                                                    {cs.feedback && (
+                                                                        <span className="text-gray-500">
+                                                                            Feedback:{" "}
+                                                                            {
+                                                                                cs.feedback
+                                                                            }
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            )
+                                                        )}
+                                                    </div>
+                                                )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </SectionCard>
                     </div>
 
                     <TodayTimetableCard

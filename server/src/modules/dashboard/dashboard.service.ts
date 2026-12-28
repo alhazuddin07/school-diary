@@ -2,6 +2,7 @@ import { ObjectId, type Document, type Filter } from "mongodb";
 
 import { COLLECTIONS } from "../../config/collections.js";
 import { getCollection } from "../../config/database.js";
+import type { ChildHomeworkStatus } from "../homework/homework.types.js";
 import type { AuthenticatedUser } from "../../types/auth.types.js";
 import AppError from "../../utils/app-error.js";
 import type {
@@ -1597,17 +1598,26 @@ const getParentDashboard = async (
     const submissions =
         homeworkIds.length > 0
             ? await getCollection(COLLECTIONS.HOMEWORK_SUBMISSIONS)
-                  .find(
-                      {
-                          homeworkId: { $in: homeworkIds },
-                          studentId: { $in: targetStudentIds },
-                      },
-                      { projection: { homeworkId: 1 } }
-                  )
+                  .find({
+                      homeworkId: { $in: homeworkIds },
+                      studentId: { $in: targetStudentIds },
+                  })
                   .toArray()
             : [];
-    const submittedHomeworkIds = new Set(
-        submissions.map((sub) => sub.homeworkId?.toString()).filter(Boolean)
+    const submissionByHwAndStudentId = new Map<string, Document>();
+    for (const sub of submissions) {
+        if (
+            sub.homeworkId instanceof ObjectId &&
+            sub.studentId instanceof ObjectId
+        ) {
+            submissionByHwAndStudentId.set(
+                `${sub.homeworkId.toString()}:${sub.studentId.toString()}`,
+                sub
+            );
+        }
+    }
+    const homeworkDocById = new Map<string, Document>(
+        homeworkDocs.map((hw) => [hw._id.toString(), hw])
     );
 
     const targetClassIds = uniqueObjectIds(targetStudents.map((s) => s.classId));
@@ -1629,10 +1639,77 @@ const getParentDashboard = async (
             : Promise.resolve([]),
     ]);
 
-    const upcomingHomework = upcomingHomeworkBase.map((hw) => ({
-        ...hw,
-        isSubmitted: submittedHomeworkIds.has(hw.id),
-    }));
+    const upcomingHomework = upcomingHomeworkBase.map((hw) => {
+        const rawDoc = homeworkDocById.get(hw.id);
+        const matchingChildren =
+            rawDoc &&
+            rawDoc.classId instanceof ObjectId &&
+            rawDoc.sectionId instanceof ObjectId
+                ? targetStudents.filter(
+                      (child) =>
+                          child.classId instanceof ObjectId &&
+                          child.sectionId instanceof ObjectId &&
+                          rawDoc.classId.equals(child.classId) &&
+                          rawDoc.sectionId.equals(child.sectionId)
+                  )
+                : [];
+
+        const childSubmissions: ChildHomeworkStatus[] = matchingChildren.map(
+            (child) => {
+                const sub = submissionByHwAndStudentId.get(
+                    `${hw.id}:${child._id.toString()}`
+                );
+                const marks =
+                    sub && typeof sub.marks === "number" ? sub.marks : null;
+                const maxMarks =
+                    sub && typeof sub.maxMarks === "number"
+                        ? sub.maxMarks
+                        : null;
+                return {
+                    studentId: child._id.toString(),
+                    studentName: child.userId
+                        ? userMap.get(child.userId.toString()) ?? "Student"
+                        : "Student",
+                    studentCode: String(child.studentId ?? ""),
+                    isSubmitted: Boolean(sub),
+                    submittedAt:
+                        sub && sub.submittedAt
+                            ? toIsoString(sub.submittedAt)
+                            : null,
+                    evaluationStatus: sub
+                        ? sub.evaluationStatus === "evaluated" ||
+                          sub.evaluationStatus === "returned"
+                            ? sub.evaluationStatus
+                            : "pending"
+                        : null,
+                    marks,
+                    maxMarks,
+                    percentage:
+                        marks !== null && maxMarks !== null && maxMarks > 0
+                            ? Math.round((marks / maxMarks) * 1000) / 10
+                            : null,
+                    feedback:
+                        sub &&
+                        typeof sub.feedback === "string" &&
+                        sub.feedback
+                            ? sub.feedback
+                            : null,
+                    evaluatedAt:
+                        sub && sub.evaluatedAt
+                            ? toIsoString(sub.evaluatedAt)
+                            : null,
+                };
+            }
+        );
+
+        return {
+            ...hw,
+            isSubmitted:
+                childSubmissions.length > 0 &&
+                childSubmissions.every((cs) => cs.isSubmitted),
+            childSubmissions,
+        };
+    });
 
     const linkedChildren = students.map((student) => {
         const link = linkByStudentId.get(student._id.toString());
