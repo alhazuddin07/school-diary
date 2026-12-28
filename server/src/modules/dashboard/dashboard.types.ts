@@ -327,6 +327,7 @@ export interface StudentDashboardData {
 export interface ParentDashboardData {
     role: "parent";
     hasProfile: boolean;
+    isActive: boolean;
     selectedStudentId: string | null;
     inactiveLinkedCount: number;
     linkedChildren: LinkedChildItem[];

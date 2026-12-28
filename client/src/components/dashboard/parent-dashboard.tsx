@@ -98,6 +98,12 @@ export default function ParentDashboard({
                 </div>
             )}
 
+            {data.hasProfile && !data.isActive && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+                    Your parent profile is currently inactive. Please contact your school administrator for assistance.
+                </div>
+            )}
+
             {data.inactiveLinkedCount > 0 && (
                 <div className="rounded-xl border border-gray-200 bg-gray-100 p-4 text-xs text-gray-600">
                     {data.inactiveLinkedCount} linked student record

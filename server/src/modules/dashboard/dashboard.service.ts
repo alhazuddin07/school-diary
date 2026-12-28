@@ -1465,10 +1465,12 @@ const getStudentDashboard = async (userId: string): Promise<StudentDashboardData
 };
 
 const createEmptyParentDashboard = (
-    hasProfile: boolean = true
+    hasProfile: boolean,
+    isActive: boolean
 ): ParentDashboardData => ({
     role: "parent",
     hasProfile,
+    isActive,
     selectedStudentId: null,
     inactiveLinkedCount: 0,
     linkedChildren: [],
@@ -1487,7 +1489,7 @@ const getParentDashboard = async (
 ): Promise<ParentDashboardData> => {
     const userObjectId = toObjectId(userId);
     if (!userObjectId) {
-        return createEmptyParentDashboard(false);
+        return createEmptyParentDashboard(false, false);
     }
 
     // Derive the parent profile strictly from the authenticated user's ID
@@ -1497,11 +1499,11 @@ const getParentDashboard = async (
     );
 
     if (!parentProfile) {
-        return createEmptyParentDashboard(false);
+        return createEmptyParentDashboard(false, false);
     }
 
     if (parentProfile.isActive === false) {
-        return createEmptyParentDashboard(true);
+        return createEmptyParentDashboard(true, false);
     }
 
     // Strictly query only children linked to this authenticated parent profile
@@ -1511,7 +1513,7 @@ const getParentDashboard = async (
 
     const linkedStudentIds = uniqueObjectIds(parentLinks.map((link) => link.studentId));
     if (linkedStudentIds.length === 0) {
-        return createEmptyParentDashboard(true);
+        return createEmptyParentDashboard(true, true);
     }
 
     const students = await getCollection(COLLECTIONS.STUDENTS)
@@ -1522,7 +1524,7 @@ const getParentDashboard = async (
 
     if (students.length === 0) {
         return {
-            ...createEmptyParentDashboard(true),
+            ...createEmptyParentDashboard(true, true),
             inactiveLinkedCount,
         };
     }
@@ -1738,6 +1740,7 @@ const getParentDashboard = async (
     return {
         role: "parent",
         hasProfile: true,
+        isActive: true,
         selectedStudentId: resolvedSelectedStudentId,
         inactiveLinkedCount,
         linkedChildren,
