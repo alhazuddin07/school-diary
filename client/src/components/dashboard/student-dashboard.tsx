@@ -278,6 +278,73 @@ export default function StudentDashboard({ data }: StudentDashboardProps) {
                 </div>
             </SectionCard>
 
+            {/* Upcoming Homework Section */}
+            <SectionCard
+                title="Upcoming Homework"
+                description="Assignments with upcoming due dates for your class and section"
+            >
+                {data.upcomingHomework.length === 0 ? (
+                    <EmptyState
+                        title="No upcoming homework"
+                        description="No upcoming homework is due for your class and section right now. New assignments will appear here once assigned."
+                    />
+                ) : (
+                    <ul className="divide-y divide-gray-100">
+                        {data.upcomingHomework.map((hw) => (
+                            <li
+                                key={hw.id}
+                                className="py-3 first:pt-0 last:pb-0"
+                            >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <h4 className="font-medium text-gray-900">
+                                        {hw.title}
+                                    </h4>
+                                    <div className="flex items-center gap-1.5">
+                                        {hw.isSubmitted !== undefined && (
+                                            <span
+                                                className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                                                    hw.isSubmitted
+                                                        ? "bg-emerald-50 text-emerald-700"
+                                                        : "bg-amber-50 text-amber-700"
+                                                }`}
+                                            >
+                                                {hw.isSubmitted
+                                                    ? "Submitted"
+                                                    : "Pending"}
+                                            </span>
+                                        )}
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                                            <Calendar className="h-3 w-3" />
+                                            Due {formatDisplayDate(hw.dueDate)}
+                                        </span>
+                                    </div>
+                                </div>
+                                {hw.description && (
+                                    <p className="mt-1 line-clamp-2 text-sm text-gray-600">
+                                        {hw.description}
+                                    </p>
+                                )}
+                                <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+                                    {hw.subjectName && (
+                                        <span className="rounded bg-gray-100 px-2 py-0.5">
+                                            {hw.subjectName}
+                                        </span>
+                                    )}
+                                    {hw.className && (
+                                        <span className="rounded bg-gray-100 px-2 py-0.5">
+                                            {hw.className}
+                                            {hw.sectionName
+                                                ? ` - ${hw.sectionName}`
+                                                : ""}
+                                        </span>
+                                    )}
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </SectionCard>
+
             {/* Daily Diary & Academic Information */}
             <div className="grid gap-6 lg:grid-cols-2">
                 <SectionCard
