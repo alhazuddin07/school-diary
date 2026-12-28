@@ -145,7 +145,6 @@ export default function DashboardPage() {
             return (
                 <ParentDashboard
                     data={dashboardData}
-                    selectedStudentId={selectedStudentId}
                     isSwitchingChild={isSwitchingChild}
                     onSelectStudent={handleSelectStudent}
                 />

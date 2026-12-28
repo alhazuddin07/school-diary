@@ -22,17 +22,20 @@ import {
 
 interface ParentDashboardProps {
     data: ParentDashboardData;
-    selectedStudentId: string | null;
     isSwitchingChild?: boolean;
     onSelectStudent: (studentId: string | null) => void;
 }
 
 export default function ParentDashboard({
     data,
-    selectedStudentId,
     isSwitchingChild = false,
     onSelectStudent,
 }: ParentDashboardProps) {
+    // Displayed scope always follows the data currently rendered. The
+    // pending selection lives in the page's fetch state, so during a
+    // child switch the previous child's labels stay in place (content
+    // dimmed) until the new payload arrives with its selectedStudentId.
+    const selectedStudentId = data.selectedStudentId;
     const selectedChild = selectedStudentId
         ? data.linkedChildren.find(
               (child) => child.studentId === selectedStudentId
