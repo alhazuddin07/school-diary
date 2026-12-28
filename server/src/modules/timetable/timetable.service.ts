@@ -425,7 +425,12 @@ export const listTimetable = async (
         const student = await getCollection(COLLECTIONS.STUDENTS).findOne({
             userId: userObjectId,
         });
-        if (!student || student.isActive === false) {
+        if (
+            !student ||
+            student.isActive === false ||
+            !(student.classId instanceof ObjectId) ||
+            !(student.sectionId instanceof ObjectId)
+        ) {
             empty = true;
         } else {
             conditions.push({

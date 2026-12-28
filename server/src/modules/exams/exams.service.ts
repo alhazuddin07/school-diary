@@ -439,17 +439,27 @@ export const listExams = async (
         const student = await getCollection(COLLECTIONS.STUDENTS).findOne({
             userId: userObjectId,
         });
-        if (!student || student.isActive === false) {
+        if (
+            !student ||
+            student.isActive === false ||
+            !(student.classId instanceof ObjectId)
+        ) {
             empty = true;
         } else {
             conditions.push({
                 status: { $in: ["scheduled", "published"] },
                 classId: student.classId,
-                $or: [
-                    { sectionId: { $exists: false } },
-                    { sectionId: null },
-                    { sectionId: student.sectionId },
-                ],
+                $or:
+                    student.sectionId instanceof ObjectId
+                        ? [
+                              { sectionId: { $exists: false } },
+                              { sectionId: null },
+                              { sectionId: student.sectionId },
+                          ]
+                        : [
+                              { sectionId: { $exists: false } },
+                              { sectionId: null },
+                          ],
             });
         }
     } else if (user.role === "parent") {
