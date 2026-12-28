@@ -317,76 +317,113 @@ const fetchRecentPublishedResultsForStudents = async (
     students: Document[]
 ): Promise<DashboardPublishedResultItem[]> => {
     if (students.length === 0) return [];
-    const studentIds = students.map((s) => s._id as ObjectId);
-    const classIds = uniqueObjectIds(students.map((s) => s.classId));
-    if (classIds.length === 0) return [];
-
-    const publishedExams = await getCollection(COLLECTIONS.EXAMS)
-        .find({ status: "published", classId: { $in: classIds } })
-        .sort({ startDate: -1 })
-        .limit(5)
-        .toArray();
-    if (publishedExams.length === 0) return [];
-
-    const examIds = publishedExams.map((e) => e._id as ObjectId);
-    const resultDocs = await getCollection(COLLECTIONS.RESULTS)
-        .find({ examId: { $in: examIds }, studentId: { $in: studentIds } })
-        .toArray();
-    if (resultDocs.length === 0) return [];
 
     const userIds = uniqueObjectIds(students.map((s) => s.userId));
     const userMap = await fetchNameMap(COLLECTIONS.USERS, userIds);
 
-    const items: DashboardPublishedResultItem[] = [];
-    for (const exam of publishedExams) {
-        for (const student of students) {
-            const stuResults = resultDocs.filter(
-                (r) => r.examId.equals(exam._id) && r.studentId.equals(student._id)
+    // Select results per student before merging so one student's recent
+    // exams cannot crowd out another student's results. Visibility rules
+    // are unchanged: published exams in the student's own class only,
+    // with result rows restricted to that student.
+    const itemsByStudent = await Promise.all(
+        students.map(async (student) => {
+            const studentObjectId =
+                student._id instanceof ObjectId ? student._id : null;
+            const classIds = uniqueObjectIds([student.classId]);
+            if (!studentObjectId || classIds.length === 0) {
+                return [];
+            }
+
+            const stuResultDocs = await getCollection(COLLECTIONS.RESULTS)
+                .find({ studentId: studentObjectId })
+                .toArray();
+            if (stuResultDocs.length === 0) {
+                return [];
+            }
+
+            const examIds = uniqueObjectIds(
+                stuResultDocs.map((r) => r.examId)
             );
-            if (stuResults.length === 0) continue;
-
-            let totalObtained = 0;
-            let totalPossible = 0;
-            let allPassed = true;
-            for (const r of stuResults) {
-                const m = Number(r.marksObtained ?? 0);
-                const t = Number(r.totalMarks ?? 100);
-                const p = Number(r.passMarks ?? 33);
-                totalObtained += m;
-                totalPossible += t;
-                if (m < p) allPassed = false;
-            }
-            const pct =
-                totalPossible > 0
-                    ? Math.round((totalObtained / totalPossible) * 1000) / 10
-                    : 0;
-            let grade = "F";
-            if (allPassed) {
-                if (pct >= 90) grade = "A+";
-                else if (pct >= 80) grade = "A";
-                else if (pct >= 70) grade = "B";
-                else if (pct >= 60) grade = "C";
-                else if (pct >= 50) grade = "D";
-                else grade = "E";
+            if (examIds.length === 0) {
+                return [];
             }
 
-            items.push({
-                examId: exam._id.toString(),
-                examTitle: String(exam.name ?? ""),
-                examDate: toIsoString(exam.startDate),
-                studentName: student.userId
-                    ? userMap.get(student.userId.toString()) ?? "Student"
-                    : "Student",
-                totalObtained,
-                totalPossible,
-                overallPercentage: pct,
-                overallGrade: grade,
-                overallPassed: allPassed,
-            });
-        }
-    }
+            // Every exam returned here has at least one result row for
+            // this student, so the per-student limit of 5 cannot be
+            // consumed by exams this student did not take part in.
+            const publishedExams = await getCollection(COLLECTIONS.EXAMS)
+                .find({
+                    _id: { $in: examIds },
+                    status: "published",
+                    classId: { $in: classIds },
+                })
+                .sort({ startDate: -1 })
+                .limit(5)
+                .toArray();
+            if (publishedExams.length === 0) {
+                return [];
+            }
 
-    return items.slice(0, 5);
+            const items: DashboardPublishedResultItem[] = [];
+            for (const exam of publishedExams) {
+                const stuResults = stuResultDocs.filter(
+                    (r) =>
+                        r.examId instanceof ObjectId &&
+                        r.examId.equals(exam._id)
+                );
+                if (stuResults.length === 0) continue;
+
+                let totalObtained = 0;
+                let totalPossible = 0;
+                let allPassed = true;
+                for (const r of stuResults) {
+                    const m = Number(r.marksObtained ?? 0);
+                    const t = Number(r.totalMarks ?? 100);
+                    const p = Number(r.passMarks ?? 33);
+                    totalObtained += m;
+                    totalPossible += t;
+                    if (m < p) allPassed = false;
+                }
+                const pct =
+                    totalPossible > 0
+                        ? Math.round((totalObtained / totalPossible) * 1000) / 10
+                        : 0;
+                let grade = "F";
+                if (allPassed) {
+                    if (pct >= 90) grade = "A+";
+                    else if (pct >= 80) grade = "A";
+                    else if (pct >= 70) grade = "B";
+                    else if (pct >= 60) grade = "C";
+                    else if (pct >= 50) grade = "D";
+                    else grade = "E";
+                }
+
+                items.push({
+                    examId: exam._id.toString(),
+                    examTitle: String(exam.name ?? ""),
+                    examDate: toIsoString(exam.startDate),
+                    studentId: studentObjectId.toString(),
+                    studentName: student.userId
+                        ? userMap.get(student.userId.toString()) ?? "Student"
+                        : "Student",
+                    totalObtained,
+                    totalPossible,
+                    overallPercentage: pct,
+                    overallGrade: grade,
+                    overallPassed: allPassed,
+                });
+            }
+
+            return items;
+        })
+    );
+
+    return itemsByStudent
+        .flat()
+        .sort(
+            (a, b) =>
+                (Date.parse(b.examDate) || 0) - (Date.parse(a.examDate) || 0)
+        );
 };
 
 const getTodayDayOfWeek = (): string => {

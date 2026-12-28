@@ -154,6 +154,7 @@ export interface DashboardPublishedResultItem {
     examId: string;
     examTitle: string;
     examDate: string;
+    studentId: string;
     studentName: string;
     totalObtained: number;
     totalPossible: number;

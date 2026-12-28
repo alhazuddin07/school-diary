@@ -415,7 +415,7 @@ export function PublishedResultsCard({
                 <ul className="divide-y divide-gray-100">
                     {results.map((r) => (
                         <li
-                            key={`${r.examId}:${r.studentName}`}
+                            key={`${r.examId}:${r.studentId}`}
                             className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
                         >
                             <div>
