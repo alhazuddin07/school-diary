@@ -6,6 +6,16 @@ interface ApiResponse<T> {
     message?: string;
 }
 
+export class DashboardApiError extends Error {
+    status?: number;
+
+    constructor(message: string, status?: number) {
+        super(message);
+        this.name = "DashboardApiError";
+        this.status = status;
+    }
+}
+
 export const fetchDashboardData = async (
     studentId?: string | null
 ): Promise<DashboardData> => {
@@ -30,7 +40,10 @@ export const fetchDashboardData = async (
     const payload = (await response.json().catch(() => null)) as ApiResponse<DashboardData> | null;
 
     if (!response.ok || !payload?.success || !payload.data) {
-        throw new Error(payload?.message || "Failed to load dashboard data.");
+        throw new DashboardApiError(
+            payload?.message || "Failed to load dashboard data.",
+            response.status
+        );
     }
 
     return payload.data;

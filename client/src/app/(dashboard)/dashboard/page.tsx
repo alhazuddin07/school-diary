@@ -7,7 +7,7 @@ import AdminDashboard from "@/components/dashboard/admin-dashboard";
 import ParentDashboard from "@/components/dashboard/parent-dashboard";
 import StudentDashboard from "@/components/dashboard/student-dashboard";
 import TeacherDashboard from "@/components/dashboard/teacher-dashboard";
-import { fetchDashboardData } from "@/lib/api";
+import { DashboardApiError, fetchDashboardData } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { isUserRole, type DashboardData } from "@/types/dashboard";
 
@@ -27,8 +27,10 @@ export default function DashboardPage() {
         }
 
         let isCancelled = false;
+        let isRecovering = false;
+        const requestedStudentId = selectedStudentId;
 
-        fetchDashboardData(selectedStudentId)
+        fetchDashboardData(requestedStudentId)
             .then((data) => {
                 if (!isCancelled) {
                     setDashboardData(data);
@@ -36,16 +38,34 @@ export default function DashboardPage() {
                 }
             })
             .catch((error) => {
-                if (!isCancelled) {
-                    setErrorMessage(
-                        error instanceof Error
-                            ? error.message
-                            : "Unable to load dashboard."
-                    );
+                if (isCancelled) {
+                    return;
                 }
+
+                const isForbiddenChildSelection =
+                    requestedStudentId !== null &&
+                    error instanceof DashboardApiError &&
+                    error.status === 403;
+
+                if (isForbiddenChildSelection) {
+                    // Selected child is no longer accessible: clear the
+                    // selection so this effect refetches the default
+                    // all-children dashboard instead of surfacing an
+                    // error that Retry would loop on.
+                    isRecovering = true;
+                    setErrorMessage(null);
+                    setSelectedStudentId(null);
+                    return;
+                }
+
+                setErrorMessage(
+                    error instanceof Error
+                        ? error.message
+                        : "Unable to load dashboard."
+                );
             })
             .finally(() => {
-                if (!isCancelled) {
+                if (!isCancelled && !isRecovering) {
                     setIsLoadingData(false);
                     setIsSwitchingChild(false);
                 }
