@@ -482,18 +482,28 @@ export const listExams = async (
                           .find({ _id: { $in: sIds }, isActive: { $ne: false } })
                           .toArray()
                     : [];
-            if (children.length === 0) {
+            const validChildren = children.filter(
+                (c) => c.classId instanceof ObjectId
+            );
+
+            if (validChildren.length === 0) {
                 empty = true;
             } else {
                 conditions.push({
                     status: { $in: ["scheduled", "published"] },
-                    $or: children.map((c) => ({
+                    $or: validChildren.map((c) => ({
                         classId: c.classId,
-                        $or: [
-                            { sectionId: { $exists: false } },
-                            { sectionId: null },
-                            { sectionId: c.sectionId },
-                        ],
+                        $or:
+                            c.sectionId instanceof ObjectId
+                                ? [
+                                      { sectionId: { $exists: false } },
+                                      { sectionId: null },
+                                      { sectionId: c.sectionId },
+                                  ]
+                                : [
+                                      { sectionId: { $exists: false } },
+                                      { sectionId: null },
+                                  ],
                     })),
                 });
             }

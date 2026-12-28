@@ -471,11 +471,17 @@ export const listTimetable = async (
                 children = matched;
             }
 
-            if (children.length === 0) {
+            const validChildren = children.filter(
+                (c) =>
+                    c.classId instanceof ObjectId &&
+                    c.sectionId instanceof ObjectId
+            );
+
+            if (validChildren.length === 0) {
                 empty = true;
             } else {
                 conditions.push({
-                    $or: children.map((c) => ({
+                    $or: validChildren.map((c) => ({
                         classId: c.classId,
                         sectionId: c.sectionId,
                     })),
