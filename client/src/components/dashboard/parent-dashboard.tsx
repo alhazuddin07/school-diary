@@ -47,6 +47,9 @@ export default function ParentDashboard({
         ? selectedChild.name
         : "your linked children";
 
+    const showChildAttribution =
+        !selectedChild && data.linkedChildren.length > 1;
+
     return (
         <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -265,6 +268,7 @@ export default function ParentDashboard({
                     <div className="grid gap-6 lg:grid-cols-2">
                         <DiaryEntriesList
                             entries={data.recentDiaryEntries}
+                            showChildAttribution={showChildAttribution}
                             emptyDescription={
                                 selectedChild
                                     ? `No diary entries are available for ${selectedChild.name}.`
@@ -326,6 +330,14 @@ export default function ParentDashboard({
                                                 </p>
                                             )}
                                             <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+                                                {showChildAttribution &&
+                                                    hw.childNames?.length ? (
+                                                    <span className="rounded bg-blue-50 px-2 py-0.5 font-medium text-blue-700">
+                                                        {hw.childNames.join(
+                                                            ", "
+                                                        )}
+                                                    </span>
+                                                ) : null}
                                                 {hw.subjectName && (
                                                     <span className="rounded bg-gray-100 px-2 py-0.5">
                                                         {hw.subjectName}
@@ -422,6 +434,7 @@ export default function ParentDashboard({
 
                     <TodayTimetableCard
                         items={data.todayTimetable}
+                        showChildAttribution={showChildAttribution}
                         description="Today's class periods for your linked children"
                     />
 

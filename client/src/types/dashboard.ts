@@ -68,6 +68,7 @@ export interface DiaryEntryItem {
     teacherName?: string | null;
     classwork?: string | null;
     homeworkInstructions?: string | null;
+    childNames?: string[];
 }
 
 export interface StudentProfileSummary {
@@ -121,6 +122,7 @@ export interface HomeworkItem {
     subjectName: string | null;
     isSubmitted?: boolean;
     childSubmissions?: ChildHomeworkStatus[];
+    childNames?: string[];
 }
 
 export interface DashboardTimetableItem {
@@ -133,6 +135,7 @@ export interface DashboardTimetableItem {
     sectionName: string | null;
     teacherName: string | null;
     room: string | null;
+    childNames?: string[];
 }
 
 export interface ExamItem {

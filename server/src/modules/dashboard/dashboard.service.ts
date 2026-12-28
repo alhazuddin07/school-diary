@@ -1565,36 +1565,137 @@ const getParentDashboard = async (
     const allClassIds = uniqueObjectIds(students.map((s) => s.classId));
     const allSectionIds = uniqueObjectIds(students.map((s) => s.sectionId));
 
-    const classSectionFilters = targetStudents
-        .filter((s) => s.classId && s.sectionId)
-        .map((s) => ({ classId: s.classId, sectionId: s.sectionId }));
+    // Group targeted children by class+section. Diary, homework, and
+    // timetable records are class+section scoped, so limits are applied
+    // per group (per child when sections differ) before merging, and
+    // each group's children are recorded for entry attribution.
+    // Siblings sharing a class+section share one group and its entries.
+    const targetGroupMap = new Map<
+        string,
+        { children: Document[]; filter: Filter<Document> }
+    >();
+    for (const child of targetStudents) {
+        if (!child.classId || !child.sectionId) {
+            continue;
+        }
+        const key = `${child.classId.toString()}:${child.sectionId.toString()}`;
+        const existingGroup = targetGroupMap.get(key);
+        if (existingGroup) {
+            existingGroup.children.push(child);
+        } else {
+            targetGroupMap.set(key, {
+                children: [child],
+                filter: {
+                    classId: child.classId,
+                    sectionId: child.sectionId,
+                },
+            });
+        }
+    }
+    const targetGroups = [...targetGroupMap.values()];
 
     const { startOfToday } = getTodayRange();
 
-    const [userMap, classMap, sectionMap, attendanceSummary, diaryDocs, homeworkDocs] =
-        await Promise.all([
+    const [
+        userMap,
+        classMap,
+        sectionMap,
+        attendanceSummary,
+        diaryDocsByGroup,
+        homeworkDocsByGroup,
+    ] = await Promise.all([
             fetchNameMap(COLLECTIONS.USERS, allChildUserIds),
             fetchNameMap(COLLECTIONS.CLASSES, allClassIds),
             fetchNameMap(COLLECTIONS.SECTIONS, allSectionIds),
             buildAttendanceSummary({ studentId: { $in: targetStudentIds } }),
-            classSectionFilters.length > 0
-                ? getCollection(COLLECTIONS.DAILY_DIARIES)
-                      .find({ $or: classSectionFilters })
-                      .sort({ date: -1, createdAt: -1 })
-                      .limit(5)
-                      .toArray()
+            targetGroups.length > 0
+                ? Promise.all(
+                      targetGroups.map((group) =>
+                          getCollection(COLLECTIONS.DAILY_DIARIES)
+                              .find(group.filter)
+                              .sort({ date: -1, createdAt: -1 })
+                              .limit(5)
+                              .toArray()
+                      )
+                  )
                 : Promise.resolve([]),
-            classSectionFilters.length > 0
-                ? getCollection(COLLECTIONS.HOMEWORK)
-                      .find({
-                          $or: classSectionFilters,
-                          dueDate: { $gte: startOfToday },
-                      })
-                      .sort({ dueDate: 1 })
-                      .limit(5)
-                      .toArray()
+            targetGroups.length > 0
+                ? Promise.all(
+                      targetGroups.map((group) =>
+                          getCollection(COLLECTIONS.HOMEWORK)
+                              .find({
+                                  ...group.filter,
+                                  dueDate: { $gte: startOfToday },
+                              })
+                              .sort({ dueDate: 1 })
+                              .limit(5)
+                              .toArray()
+                      )
+                  )
                 : Promise.resolve([]),
         ]);
+
+    const childNameOf = (child: Document): string =>
+        child.userId
+            ? userMap.get(child.userId.toString()) ?? "Student"
+            : "Student";
+
+    const buildChildAttribution = (perGroupIds: string[][]) => {
+        const attribution = new Map<string, string[]>();
+        targetGroups.forEach((group, groupIndex) => {
+            const names = group.children.map(childNameOf);
+            for (const id of perGroupIds[groupIndex] ?? []) {
+                const existing = attribution.get(id) ?? [];
+                for (const name of names) {
+                    if (!existing.includes(name)) {
+                        existing.push(name);
+                    }
+                }
+                attribution.set(id, existing);
+            }
+        });
+        return attribution;
+    };
+
+    const docTimeValue = (value: unknown): number => {
+        if (value instanceof Date) {
+            return value.getTime();
+        }
+        if (typeof value === "string") {
+            const parsed = Date.parse(value);
+            return Number.isNaN(parsed) ? 0 : parsed;
+        }
+        return typeof value === "number" ? value : 0;
+    };
+
+    const mergeDocsByGroup = (perGroup: Document[][]): Document[] => {
+        const byId = new Map<string, Document>();
+        for (const docs of perGroup) {
+            for (const doc of docs) {
+                byId.set(doc._id.toString(), doc);
+            }
+        }
+        return [...byId.values()];
+    };
+
+    const diaryAttribution = buildChildAttribution(
+        diaryDocsByGroup.map((docs) => docs.map((d) => d._id.toString()))
+    );
+    const homeworkAttribution = buildChildAttribution(
+        homeworkDocsByGroup.map((docs) => docs.map((d) => d._id.toString()))
+    );
+
+    const diaryDocs = mergeDocsByGroup(diaryDocsByGroup);
+    diaryDocs.sort(
+        (a, b) =>
+            docTimeValue(b.date) - docTimeValue(a.date) ||
+            docTimeValue(b.createdAt) - docTimeValue(a.createdAt)
+    );
+
+    const homeworkDocs = mergeDocsByGroup(homeworkDocsByGroup);
+    homeworkDocs.sort(
+        (a, b) => docTimeValue(a.dueDate) - docTimeValue(b.dueDate)
+    );
 
     const homeworkIds = homeworkDocs.map((hw) => hw._id);
     const submissions =
@@ -1629,17 +1730,46 @@ const getParentDashboard = async (
         publishedActivities,
         recentNotices,
         recentPublishedResults,
-        todayTimetable,
+        todayTimetableByGroup,
     ] = await Promise.all([
         enrichDiaries(diaryDocs),
         enrichHomework(homeworkDocs),
         fetchPublishedActivitiesForAudience(["all", "parents"], targetClassIds),
         fetchPublishedNoticesForAudience(["all", "parents"], targetClassIds),
         fetchRecentPublishedResultsForStudents(targetStudents),
-        classSectionFilters.length > 0
-            ? fetchTodayTimetable({ $or: classSectionFilters })
+        targetGroups.length > 0
+            ? Promise.all(
+                  targetGroups.map((group) => fetchTodayTimetable(group.filter))
+              )
             : Promise.resolve([]),
     ]);
+
+    const attributedDiaryEntries = recentDiaryEntries.map((entry) => ({
+        ...entry,
+        childNames: diaryAttribution.get(entry.id) ?? [],
+    }));
+
+    const timetableAttribution = buildChildAttribution(
+        todayTimetableByGroup.map((items) => items.map((item) => item.id))
+    );
+    const timetableById = new Map<string, DashboardTimetableItem>();
+    for (const items of todayTimetableByGroup) {
+        for (const item of items) {
+            if (!timetableById.has(item.id)) {
+                timetableById.set(item.id, item);
+            }
+        }
+    }
+    const todayTimetable = [...timetableById.values()]
+        .sort(
+            (a, b) =>
+                a.startTime.localeCompare(b.startTime) ||
+                a.endTime.localeCompare(b.endTime)
+        )
+        .map((item) => ({
+            ...item,
+            childNames: timetableAttribution.get(item.id) ?? [],
+        }));
 
     const upcomingHomework = upcomingHomeworkBase.map((hw) => {
         const rawDoc = homeworkDocById.get(hw.id);
@@ -1710,6 +1840,7 @@ const getParentDashboard = async (
                 childSubmissions.length > 0 &&
                 childSubmissions.every((cs) => cs.isSubmitted),
             childSubmissions,
+            childNames: homeworkAttribution.get(hw.id) ?? [],
         };
     });
 
@@ -1745,7 +1876,7 @@ const getParentDashboard = async (
         inactiveLinkedCount,
         linkedChildren,
         attendanceSummary,
-        recentDiaryEntries,
+        recentDiaryEntries: attributedDiaryEntries,
         upcomingHomework,
         publishedActivities,
         recentNotices,

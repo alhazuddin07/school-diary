@@ -148,11 +148,13 @@ export function AttendanceSummaryCard({
 interface DiaryEntriesListProps {
     entries: DiaryEntryItem[];
     emptyDescription?: string;
+    showChildAttribution?: boolean;
 }
 
 export function DiaryEntriesList({
     entries,
     emptyDescription = "No daily diary entries have been posted yet.",
+    showChildAttribution = false,
 }: DiaryEntriesListProps) {
     return (
         <SectionCard
@@ -181,6 +183,12 @@ export function DiaryEntriesList({
                                 {entry.content}
                             </p>
                             <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+                                {showChildAttribution &&
+                                    entry.childNames?.length ? (
+                                    <span className="rounded bg-blue-50 px-2 py-0.5 font-medium text-blue-700">
+                                        {entry.childNames.join(", ")}
+                                    </span>
+                                ) : null}
                                 {entry.subjectName && (
                                     <span className="rounded bg-gray-100 px-2 py-0.5">
                                         {entry.subjectName}
@@ -454,9 +462,11 @@ export function PublishedResultsCard({
 export function TodayTimetableCard({
     items,
     description = "Today's scheduled classes",
+    showChildAttribution = false,
 }: {
     items: DashboardTimetableItem[];
     description?: string;
+    showChildAttribution?: boolean;
 }) {
     return (
         <SectionCard title="Today's Timetable" description={description}>
@@ -477,6 +487,15 @@ export function TodayTimetableCard({
                                     {item.subjectName ?? "Subject"}
                                 </h4>
                                 <p className="text-xs text-gray-500">
+                                    {showChildAttribution &&
+                                    item.childNames?.length ? (
+                                        <>
+                                            <span className="font-medium text-blue-700">
+                                                {item.childNames.join(", ")}
+                                            </span>
+                                            {" • "}
+                                        </>
+                                    ) : null}
                                     {item.className}
                                     {item.sectionName
                                         ? ` - ${item.sectionName}`
