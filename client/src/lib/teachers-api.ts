@@ -4,6 +4,7 @@ import type {
     PaginatedTeachersResponse,
     TeacherDetailItem,
     TeacherFormOptions,
+    TeacherMyClassesResult,
     UpdateTeacherPayload,
 } from "@/types/teacher";
 
@@ -100,4 +101,8 @@ export function updateTeacherStatus(
             body: JSON.stringify({ isActive }),
         }
     );
+}
+
+export function fetchMyClasses(): Promise<TeacherMyClassesResult> {
+    return requestTeacherApi<TeacherMyClassesResult>("/my-classes");
 }

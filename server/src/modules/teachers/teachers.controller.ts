@@ -162,3 +162,24 @@ export const updateTeacherStatus = async (
         next(error);
     }
 };
+
+export const getMyClasses = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        if (!req.user) {
+            return next(new AppError("Authentication required.", 401));
+        }
+
+        const data = await teacherService.getMyClasses(req.user.id);
+
+        res.status(200).json({
+            success: true,
+            data,
+        });
+    } catch (error) {
+        next(error);
+    }
+};

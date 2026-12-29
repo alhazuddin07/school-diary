@@ -56,3 +56,33 @@ export interface TeacherUserOption {
 export interface TeacherFormOptions {
     teacherUsers: TeacherUserOption[];
 }
+
+export interface MyClassAssignmentItem {
+    id: string;
+    classId: string;
+    className: string;
+    academicYear: string | null;
+    sectionId: string;
+    sectionName: string;
+    subjectId: string;
+    subjectName: string;
+    subjectCode: string;
+}
+
+export interface MyClassStudentItem {
+    id: string;
+    studentId: string;
+    name: string;
+    rollNumber: number;
+    classId: string;
+    className: string;
+    sectionId: string;
+    sectionName: string;
+}
+
+export interface TeacherMyClassesResult {
+    hasProfile: boolean;
+    isActive: boolean;
+    assignments: MyClassAssignmentItem[];
+    students: MyClassStudentItem[];
+}

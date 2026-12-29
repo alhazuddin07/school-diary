@@ -5,11 +5,14 @@ import { getCollection } from "../../config/database.js";
 import AppError from "../../utils/app-error.js";
 import type {
     EmploymentStatus,
+    MyClassAssignmentItem,
+    MyClassStudentItem,
     PaginatedTeachersResult,
     TeacherAssignmentSummary,
     TeacherDetailItem,
     TeacherFormOptions,
     TeacherItem,
+    TeacherMyClassesResult,
 } from "./teachers.types.js";
 import type {
     CreateTeacherInput,
@@ -487,5 +490,195 @@ export const getTeacherFormOptions = async (): Promise<TeacherFormOptions> => {
             email: String(u.email ?? ""),
             hasProfile: linkedUserIds.has(u._id.toString()),
         })),
+    };
+};
+
+export const getMyClasses = async (
+    userId: string
+): Promise<TeacherMyClassesResult> => {
+    const userObjectId = toObjectId(userId, "user ID");
+
+    const teacher = await getCollection(COLLECTIONS.TEACHERS).findOne(
+        { userId: userObjectId },
+        { projection: { _id: 1, isActive: 1 } }
+    );
+
+    if (!teacher) {
+        return {
+            hasProfile: false,
+            isActive: false,
+            assignments: [],
+            students: [],
+        };
+    }
+
+    if (teacher.isActive === false) {
+        return {
+            hasProfile: true,
+            isActive: false,
+            assignments: [],
+            students: [],
+        };
+    }
+
+    const assignmentDocs = await getCollection(COLLECTIONS.TEACHER_ASSIGNMENTS)
+        .aggregate([
+            { $match: { teacherId: teacher._id } },
+            {
+                $lookup: {
+                    from: COLLECTIONS.CLASSES,
+                    localField: "classId",
+                    foreignField: "_id",
+                    pipeline: [
+                        { $project: { _id: 1, name: 1, academicYear: 1, isActive: 1 } },
+                    ],
+                    as: "classDoc",
+                },
+            },
+            { $unwind: { path: "$classDoc", preserveNullAndEmptyArrays: false } },
+            { $match: { "classDoc.isActive": { $ne: false } } },
+            {
+                $lookup: {
+                    from: COLLECTIONS.SECTIONS,
+                    localField: "sectionId",
+                    foreignField: "_id",
+                    pipeline: [{ $project: { _id: 1, name: 1, isActive: 1 } }],
+                    as: "sectionDoc",
+                },
+            },
+            { $unwind: { path: "$sectionDoc", preserveNullAndEmptyArrays: false } },
+            { $match: { "sectionDoc.isActive": { $ne: false } } },
+            {
+                $lookup: {
+                    from: COLLECTIONS.SUBJECTS,
+                    localField: "subjectId",
+                    foreignField: "_id",
+                    pipeline: [
+                        { $project: { _id: 1, name: 1, code: 1, isActive: 1 } },
+                    ],
+                    as: "subjectDoc",
+                },
+            },
+            { $unwind: { path: "$subjectDoc", preserveNullAndEmptyArrays: false } },
+            { $match: { "subjectDoc.isActive": { $ne: false } } },
+            {
+                $sort: {
+                    "classDoc.name": 1,
+                    "sectionDoc.name": 1,
+                    "subjectDoc.name": 1,
+                },
+            },
+        ])
+        .toArray();
+
+    const assignments: MyClassAssignmentItem[] = [];
+    const pairMap = new Map<
+        string,
+        {
+            classId: ObjectId;
+            sectionId: ObjectId;
+            className: string;
+            sectionName: string;
+        }
+    >();
+
+    for (const doc of assignmentDocs) {
+        if (
+            !(doc.classId instanceof ObjectId) ||
+            !(doc.sectionId instanceof ObjectId) ||
+            !(doc.subjectId instanceof ObjectId)
+        ) {
+            continue;
+        }
+
+        const className = String(doc.classDoc?.name ?? "");
+        const sectionName = String(doc.sectionDoc?.name ?? "");
+
+        assignments.push({
+            id: doc._id.toString(),
+            classId: doc.classId.toString(),
+            className,
+            academicYear:
+                typeof doc.classDoc?.academicYear === "string"
+                    ? doc.classDoc.academicYear
+                    : null,
+            sectionId: doc.sectionId.toString(),
+            sectionName,
+            subjectId: doc.subjectId.toString(),
+            subjectName: String(doc.subjectDoc?.name ?? ""),
+            subjectCode: String(doc.subjectDoc?.code ?? ""),
+        });
+
+        const pairKey = `${doc.classId.toString()}:${doc.sectionId.toString()}`;
+        if (!pairMap.has(pairKey)) {
+            pairMap.set(pairKey, {
+                classId: doc.classId,
+                sectionId: doc.sectionId,
+                className,
+                sectionName,
+            });
+        }
+    }
+
+    const pairs = Array.from(pairMap.values());
+    if (pairs.length === 0) {
+        return {
+            hasProfile: true,
+            isActive: true,
+            assignments,
+            students: [],
+        };
+    }
+
+    const studentDocs = await getCollection(COLLECTIONS.STUDENTS)
+        .aggregate([
+            {
+                $match: {
+                    $or: pairs.map((p) => ({
+                        classId: p.classId,
+                        sectionId: p.sectionId,
+                    })),
+                    isActive: { $ne: false },
+                },
+            },
+            {
+                $lookup: {
+                    from: COLLECTIONS.USERS,
+                    localField: "userId",
+                    foreignField: "_id",
+                    pipeline: [{ $project: { _id: 1, name: 1 } }],
+                    as: "userDoc",
+                },
+            },
+            { $unwind: { path: "$userDoc", preserveNullAndEmptyArrays: true } },
+            { $sort: { rollNumber: 1, studentId: 1 } },
+        ])
+        .toArray();
+
+    const students: MyClassStudentItem[] = studentDocs
+        .filter(
+            (s) =>
+                s.classId instanceof ObjectId && s.sectionId instanceof ObjectId
+        )
+        .map((s) => {
+            const key = `${s.classId.toString()}:${s.sectionId.toString()}`;
+            const pair = pairMap.get(key);
+            return {
+                id: s._id.toString(),
+                studentId: String(s.studentId ?? ""),
+                name: String(s.userDoc?.name ?? "Unknown Student"),
+                rollNumber: typeof s.rollNumber === "number" ? s.rollNumber : 0,
+                classId: s.classId.toString(),
+                className: pair?.className ?? "",
+                sectionId: s.sectionId.toString(),
+                sectionName: pair?.sectionName ?? "",
+            };
+        });
+
+    return {
+        hasProfile: true,
+        isActive: true,
+        assignments,
+        students,
     };
 };

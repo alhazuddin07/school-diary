@@ -5,7 +5,11 @@ import * as teacherController from "./teachers.controller.js";
 
 const router = Router();
 
-router.use(requireAuth, requireRole("admin"));
+router.use(requireAuth);
+
+router.get("/my-classes", requireRole("teacher"), teacherController.getMyClasses);
+
+router.use(requireRole("admin"));
 
 router.get("/form-options", teacherController.getFormOptions);
 router.post("/", teacherController.createTeacher);
