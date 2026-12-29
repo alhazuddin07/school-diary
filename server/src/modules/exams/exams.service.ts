@@ -725,6 +725,7 @@ export const getExamMarksSheet = async (
     const [exam] = await enrichExams([examDoc]);
     let allowedSubjects = exam.subjects;
     let allowedSectionIds: ObjectId[] | null = null;
+    let authorizedSectionSubjectPairs: Set<string> | null = null;
 
     if (user.role === "teacher") {
         const scope = await getTeacherAssignmentScope(user.id);
@@ -758,6 +759,18 @@ export const getExamMarksSheet = async (
         allowedSectionIds = matchingAssignments
             .map((a) => a.sectionId)
             .filter((id): id is ObjectId => id instanceof ObjectId);
+        authorizedSectionSubjectPairs = new Set(
+            matchingAssignments
+                .filter(
+                    (a) =>
+                        a.sectionId instanceof ObjectId &&
+                        a.subjectId instanceof ObjectId
+                )
+                .map(
+                    (a) =>
+                        `${a.sectionId.toString()}:${a.subjectId.toString()}`
+                )
+        );
     }
 
     const studentFilter: Filter<Document> = {
@@ -817,7 +830,23 @@ export const getExamMarksSheet = async (
     }));
 
     const results: ExamResultItem[] = resultDocs
-        .filter((r) => stuMap.has(r.studentId.toString()) && subMap.has(r.subjectId.toString()))
+        .filter((r) => {
+            const stu = stuMap.get(r.studentId.toString());
+            const sub = subMap.get(r.subjectId.toString());
+            if (!stu || !sub) {
+                return false;
+            }
+            if (authorizedSectionSubjectPairs !== null) {
+                if (!(stu.sectionId instanceof ObjectId)) {
+                    return false;
+                }
+                const pairKey = `${stu.sectionId.toString()}:${r.subjectId.toString()}`;
+                if (!authorizedSectionSubjectPairs.has(pairKey)) {
+                    return false;
+                }
+            }
+            return true;
+        })
         .map((r) => {
             const stu = stuMap.get(r.studentId.toString())!;
             const sub = subMap.get(r.subjectId.toString())!;
