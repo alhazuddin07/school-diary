@@ -2294,6 +2294,8 @@ const getActivityCoordinatorDashboard = async (
             pastPublishedActivitiesCount: 0,
             unknownStatusActivitiesCount: 0,
             registeredParticipantsCount: 0,
+            attendedParticipantsCount: 0,
+            absentParticipantsCount: 0,
             recentlyCreatedActivities: [],
             upcomingActivities: [],
             recentNotices: [],
@@ -2373,13 +2375,33 @@ const getActivityCoordinatorDashboard = async (
     ]);
 
     const ownedIds = ownedActivityIds.map((d) => d._id);
-    const registeredParticipantsCount =
+    // Participant counts are participation records (one per
+    // student-activity registration), not unique students.
+    // `registered` counts only records currently registered; attended and
+    // absent are reported separately once attendance is marked. Cancelled
+    // (and unknown-status) records are excluded from all three counts.
+    const participantStatusRows =
         ownedIds.length > 0
-            ? await participantsCol.countDocuments({
-                  activityId: { $in: ownedIds },
-                  status: "registered",
-              })
-            : 0;
+            ? await participantsCol
+                  .aggregate<{ _id: string; count: number }>([
+                      { $match: { activityId: { $in: ownedIds } } },
+                      { $group: { _id: "$status", count: { $sum: 1 } } },
+                  ])
+                  .toArray()
+            : [];
+
+    let registeredParticipantsCount = 0;
+    let attendedParticipantsCount = 0;
+    let absentParticipantsCount = 0;
+    for (const row of participantStatusRows) {
+        if (row._id === "registered") {
+            registeredParticipantsCount = row.count;
+        } else if (row._id === "attended") {
+            attendedParticipantsCount = row.count;
+        } else if (row._id === "absent") {
+            absentParticipantsCount = row.count;
+        }
+    }
 
     // Mirror the Notices module's coordinator rule (createdBy ownership)
     // plus the shared publish/expiry visibility window. Missing/null
@@ -2426,6 +2448,8 @@ const getActivityCoordinatorDashboard = async (
         pastPublishedActivitiesCount: pastPublishedCount,
         unknownStatusActivitiesCount,
         registeredParticipantsCount,
+        attendedParticipantsCount,
+        absentParticipantsCount,
         recentlyCreatedActivities: mapActivities(recentDocs),
         upcomingActivities: mapActivities(upcomingDocs),
         recentNotices: mapNotices(ownedNoticeDocs),

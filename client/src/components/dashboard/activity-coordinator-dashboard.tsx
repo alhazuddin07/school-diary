@@ -40,6 +40,13 @@ export default function ActivityCoordinatorDashboard({
         );
     }
 
+    // Non-cancelled participation records (not unique students): a student
+    // registered for multiple activities contributes one record per activity.
+    const totalParticipationRecords =
+        data.registeredParticipantsCount +
+        data.attendedParticipantsCount +
+        data.absentParticipantsCount;
+
     return (
         <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -81,9 +88,9 @@ export default function ActivityCoordinatorDashboard({
                     icon={<CheckCircle2 className="h-5 w-5" />}
                 />
                 <StatCard
-                    title="Registered Participants"
-                    value={data.registeredParticipantsCount}
-                    subtitle="Across your activities"
+                    title="Participation Records"
+                    value={totalParticipationRecords}
+                    subtitle={`${data.registeredParticipantsCount} registered • ${data.attendedParticipantsCount} attended • ${data.absentParticipantsCount} absent • records per activity, not unique students`}
                     icon={<Users className="h-5 w-5" />}
                 />
             </div>

@@ -402,6 +402,8 @@ export interface ActivityCoordinatorDashboardData {
     pastPublishedActivitiesCount: number;
     unknownStatusActivitiesCount: number;
     registeredParticipantsCount: number;
+    attendedParticipantsCount: number;
+    absentParticipantsCount: number;
     recentlyCreatedActivities: ActivityItem[];
     upcomingActivities: ActivityItem[];
     recentNotices: NoticeDashboardItem[];
