@@ -2301,8 +2301,16 @@ const getActivityCoordinatorDashboard = async (
     const { startOfToday, endOfToday } = getTodayRange();
     const activitiesCol = getCollection(COLLECTIONS.ACTIVITIES);
     const participantsCol = getCollection(COLLECTIONS.ACTIVITY_PARTICIPANTS);
+    // Canonical coordinator ownership (mirrors
+    // getActivityCoordinatorOwnerFilter in activities.service.ts):
+    // `createdBy` is the owner when present; `coordinatorId` is only a
+    // fallback when `createdBy` is missing/null. Deliberately does not
+    // grant access to both users when legacy fields differ.
     const ownerFilter: Filter<Document> = {
-        $or: [{ coordinatorId: userObjectId }, { createdBy: userObjectId }],
+        $or: [
+            { createdBy: userObjectId },
+            { createdBy: null, coordinatorId: userObjectId },
+        ],
     };
 
     const [

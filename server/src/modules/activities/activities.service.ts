@@ -111,6 +111,29 @@ const validateAndDedupeClassIds = async (
     return uniqueIds;
 };
 
+// Canonical Activity Coordinator ownership rule (exactly one owner):
+// `createdBy` is the owner when present; `coordinatorId` is only a fallback
+// for legacy records with no `createdBy`. Used by the audience filter,
+// verifyActivityOwnership (update/publish/cancel/delete, participants,
+// attendance) and owner display below; mirrored by the dashboard owner
+// filter in dashboard.service.ts — keep them in sync. When the two fields
+// differ on legacy records this intentionally grants access only to the
+// `createdBy` user (fail-closed), never to both; admins bypass and can
+// repair such records.
+const resolveActivityOwnerId = (doc: Document): unknown =>
+    doc.createdBy ?? doc.coordinatorId;
+
+const getActivityCoordinatorOwnerFilter = (
+    userObjectId: ObjectId
+): Filter<Document> => ({
+    $or: [
+        { createdBy: userObjectId },
+        // `{ createdBy: null }` also matches documents where the field is
+        // absent, mirroring the `??` fallback in resolveActivityOwnerId.
+        { createdBy: null, coordinatorId: userObjectId },
+    ],
+});
+
 const enrichActivities = async (docs: Document[]): Promise<ActivityItem[]> => {
     if (docs.length === 0) return [];
 
@@ -120,7 +143,7 @@ const enrichActivities = async (docs: Document[]): Promise<ActivityItem[]> => {
     const seenClasses = new Set<string>();
 
     for (const doc of docs) {
-        const ownerId = doc.createdBy ?? doc.coordinatorId;
+        const ownerId = resolveActivityOwnerId(doc);
         if (ownerId instanceof ObjectId && !seenUsers.has(ownerId.toString())) {
             seenUsers.add(ownerId.toString());
             userIds.push(ownerId);
@@ -166,7 +189,7 @@ const enrichActivities = async (docs: Document[]): Promise<ActivityItem[]> => {
     );
 
     return docs.map((doc) => {
-        const ownerId = doc.createdBy ?? doc.coordinatorId;
+        const ownerId = resolveActivityOwnerId(doc);
         const ownerIdStr = ownerId instanceof ObjectId ? ownerId.toString() : "";
         const docClassIds: string[] = Array.isArray(doc.classIds)
             ? doc.classIds
@@ -209,12 +232,7 @@ const getAudienceFilterForViewer = async (
 
     if (user.role === "activityCoordinator") {
         return {
-            filter: {
-                $or: [
-                    { coordinatorId: userObjectId },
-                    { createdBy: userObjectId },
-                ],
-            },
+            filter: getActivityCoordinatorOwnerFilter(userObjectId),
             empty: false,
         };
     }
@@ -360,7 +378,7 @@ const verifyActivityOwnership = async (
 
     if (user.role === "activityCoordinator") {
         const userObjectId = toObjectId(user.id, "userId");
-        const ownerId = doc.createdBy ?? doc.coordinatorId;
+        const ownerId = resolveActivityOwnerId(doc);
         if (!(ownerId instanceof ObjectId) || !ownerId.equals(userObjectId)) {
             throw new AppError(
                 "You can only manage activities that you created.",
@@ -401,7 +419,7 @@ export const createActivity = async (
 
     // Prevent duplicate activity with same title + date + startTime by same creator
     const duplicate = await activitiesCol.findOne({
-        coordinatorId: userObjectId,
+        ...getActivityCoordinatorOwnerFilter(userObjectId),
         eventDateKey: input.eventDate,
         startTime: input.startTime,
         title: { $regex: new RegExp(`^${escapeRegex(input.title)}$`, "i") },
