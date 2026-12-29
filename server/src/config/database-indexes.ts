@@ -152,6 +152,7 @@ export const createDatabaseIndexes = async (): Promise<void> => {
         await db.collection(COLLECTIONS.ACTIVITIES).createIndexes([
             { key: { date: 1, status: 1 } },
             { key: { coordinatorId: 1, createdAt: -1 } },
+            { key: { createdBy: 1, createdAt: -1 } },
             { key: { status: 1, targetAudience: 1, date: 1 } },
             { key: { classIds: 1 } },
         ]);
