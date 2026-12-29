@@ -38,8 +38,10 @@ export const requireAuth = async (
             isActive?: unknown;
         };
 
-        if (rawUser.isActive === false) {
-            return next(new AppError("Your account is deactivated.", 403));
+        if (rawUser.isActive !== true) {
+            return next(
+                new AppError("Your account is deactivated or inactive.", 403)
+            );
         }
 
         if (!isValidRole(rawUser.role)) {
@@ -51,7 +53,7 @@ export const requireAuth = async (
             name: rawUser.name,
             email: rawUser.email,
             role: rawUser.role,
-            isActive: rawUser.isActive !== false,
+            isActive: true,
         };
 
         next();
