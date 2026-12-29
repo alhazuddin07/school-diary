@@ -2366,13 +2366,33 @@ const getActivityCoordinatorDashboard = async (
               })
             : 0;
 
-    const [ownedNoticeDocs] = await Promise.all([
-        getCollection(COLLECTIONS.NOTICES)
-            .find({ status: "published" })
-            .sort({ publishAt: -1, createdAt: -1 })
-            .limit(5)
-            .toArray(),
-    ]);
+    // Mirror the Notices module's coordinator rule (createdBy ownership)
+    // plus the shared publish/expiry visibility window. Missing/null
+    // publishAt or expiryDate counts as in-window.
+    const ownedNoticeDocs = await getCollection(COLLECTIONS.NOTICES)
+        .find({
+            $and: [
+                { createdBy: userObjectId },
+                { status: "published" },
+                {
+                    $or: [
+                        { publishAt: { $exists: false } },
+                        { publishAt: null },
+                        { publishAt: { $lte: endOfToday } },
+                    ],
+                },
+                {
+                    $or: [
+                        { expiryDate: { $exists: false } },
+                        { expiryDate: null },
+                        { expiryDate: { $gte: startOfToday } },
+                    ],
+                },
+            ],
+        })
+        .sort({ publishAt: -1, createdAt: -1 })
+        .limit(5)
+        .toArray();
 
     return {
         role: "activityCoordinator",
