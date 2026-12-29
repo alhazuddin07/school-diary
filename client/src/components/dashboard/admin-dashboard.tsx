@@ -186,13 +186,13 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
                 <StatCard
                     title="Parents & Links"
                     value={data.parentsStats.total}
-                    subtitle={`${data.parentsStats.active} active • ${data.parentsStats.linksCount} links`}
+                    subtitle={`${data.parentsStats.active} active • ${data.parentsStats.inactive} inactive • ${data.parentsStats.linksCount} links`}
                     icon={<Users className="h-5 w-5" />}
                 />
                 <StatCard
                     title="Academics"
                     value={data.academicsStats.classes}
-                    subtitle={`${data.academicsStats.sections} sections • ${data.academicsStats.subjects} subjects`}
+                    subtitle={`${data.academicsStats.activeClasses}/${data.academicsStats.classes} classes active • ${data.academicsStats.activeSections}/${data.academicsStats.sections} sections active • ${data.academicsStats.activeSubjects}/${data.academicsStats.subjects} subjects active`}
                     icon={<BookOpen className="h-5 w-5" />}
                 />
                 <StatCard
