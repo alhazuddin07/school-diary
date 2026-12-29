@@ -2363,24 +2363,7 @@ const getActivityCoordinatorDashboard = async (
 ): Promise<ActivityCoordinatorDashboardData> => {
     const userObjectId = toObjectId(userId);
     if (!userObjectId) {
-        return {
-            role: "activityCoordinator",
-            totalActivities: 0,
-            draftActivities: 0,
-            publishedActivities: 0,
-            upcomingActivitiesCount: 0,
-            ongoingActivitiesCount: 0,
-            completedActivitiesCount: 0,
-            cancelledActivitiesCount: 0,
-            pastPublishedActivitiesCount: 0,
-            unknownStatusActivitiesCount: 0,
-            registeredParticipantsCount: 0,
-            attendedParticipantsCount: 0,
-            absentParticipantsCount: 0,
-            recentlyCreatedActivities: [],
-            upcomingActivities: [],
-            recentNotices: [],
-        };
+        throw new AppError("Invalid user ID format.", 400);
     }
 
     const { startOfToday, endOfToday } = getTodayRange();
