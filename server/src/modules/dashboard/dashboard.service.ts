@@ -563,9 +563,7 @@ const getAdminDashboard = async (): Promise<AdminDashboardData> => {
         countActiveBreakdown(COLLECTIONS.SECTIONS),
         countActiveBreakdown(COLLECTIONS.SUBJECTS),
         usersCol.countDocuments({}),
-        usersCol.countDocuments({
-            $or: [{ isActive: false }, { banned: true }],
-        }),
+        usersCol.countDocuments({ isActive: false }),
         buildAttendanceSummary({}),
         buildAttendanceSummary({
             date: { $gte: startOfToday, $lte: endOfToday },
