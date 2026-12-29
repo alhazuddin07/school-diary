@@ -319,6 +319,7 @@ export interface TeacherDashboardData {
     recentDiaryEntries: DiaryEntryItem[];
     upcomingHomework: (HomeworkItem & { submissionCount?: number })[];
     upcomingHomeworkCount: number;
+    upcomingExams: ExamItem[];
     publishedActivities: ActivityItem[];
     recentNotices: NoticeDashboardItem[];
     todayTimetable: DashboardTimetableItem[];

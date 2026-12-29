@@ -1,4 +1,7 @@
+import Link from "next/link";
 import {
+    ArrowRight,
+    Award,
     BookOpen,
     Calendar,
     ClipboardCheck,
@@ -268,6 +271,59 @@ export default function TeacherDashboard({ data }: TeacherDashboardProps) {
                     )}
                 </SectionCard>
             </div>
+
+            <SectionCard
+                title="Upcoming Exams"
+                description="Scheduled exams for your assigned classes and subjects"
+            >
+                {data.upcomingExams.length === 0 ? (
+                    <EmptyState
+                        title="No upcoming exams"
+                        description="Scheduled or published exams for your assigned classes and subjects will appear here."
+                    />
+                ) : (
+                    <ul className="divide-y divide-gray-100">
+                        {data.upcomingExams.map((exam) => (
+                            <li
+                                key={exam.id}
+                                className="py-3 first:pt-0 last:pb-0"
+                            >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <h4 className="flex items-center gap-1.5 font-medium text-gray-900">
+                                        <Award className="h-4 w-4 text-purple-600" />
+                                        {exam.name}
+                                    </h4>
+                                    <span className="rounded-full bg-purple-50 px-3 py-1 text-xs font-medium text-purple-700">
+                                        {formatDisplayDate(exam.startDate)} –{" "}
+                                        {formatDisplayDate(exam.endDate)}
+                                    </span>
+                                </div>
+                                <p className="mt-1 text-xs text-gray-500">
+                                    {exam.className
+                                        ? `${exam.className} • `
+                                        : ""}
+                                    {exam.sectionName ?? "All sections"}
+                                    {exam.subjectNames &&
+                                    exam.subjectNames.length > 0
+                                        ? ` • ${exam.subjectNames.join(", ")}`
+                                        : ""}
+                                    {" • Academic Year: "}
+                                    {exam.academicYear}
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                <div className="mt-4 border-t border-gray-100 pt-3">
+                    <Link
+                        href="/dashboard/exams"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                    >
+                        View All Exams
+                        <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                </div>
+            </SectionCard>
 
             <TodayTimetableCard
                 items={data.todayTimetable}

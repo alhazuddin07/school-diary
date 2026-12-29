@@ -1035,6 +1035,7 @@ const createEmptyTeacherDashboard = (
     recentDiaryEntries: [],
     upcomingHomework: [],
     upcomingHomeworkCount: 0,
+    upcomingExams: [],
     publishedActivities: [],
     recentNotices: [],
     todayTimetable: [],
@@ -1121,6 +1122,23 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
 
     const { startOfToday, endOfToday } = getTodayRange();
 
+    // Teacher exam visibility mirrors listExams in the exams module:
+    // assigned class + exam includes the assigned subject + class-wide
+    // (no section) or own section, built from the validated triples.
+    // The dashboard additionally shows only upcoming scheduled/published
+    // exams (drafts stay exclusive to the Exams page).
+    const examScopeClauses: Filter<Document>[] = assignmentTriples.map(
+        (t) => ({
+            classId: t.classId,
+            subjectIds: t.subjectId,
+            $or: [
+                { sectionId: { $exists: false } },
+                { sectionId: null },
+                { sectionId: t.sectionId },
+            ],
+        })
+    );
+
     const [
         classMap,
         sectionMap,
@@ -1134,6 +1152,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         homeworkDocs,
         upcomingHomeworkCount,
         totalStudentsCount,
+        examDocs,
     ] = await Promise.all([
         fetchNameMap(COLLECTIONS.CLASSES, classIds),
         fetchNameMap(COLLECTIONS.SECTIONS, sectionIds),
@@ -1211,10 +1230,26 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
                   isActive: { $ne: false },
               })
             : Promise.resolve(0),
+        examScopeClauses.length > 0
+            ? getCollection(COLLECTIONS.EXAMS)
+                  .find({
+                      status: { $in: ["scheduled", "published"] },
+                      endDate: { $gte: startOfToday },
+                      $or: examScopeClauses,
+                  })
+                  .sort({ startDate: 1 })
+                  .limit(5)
+                  .toArray()
+            : Promise.resolve([]),
     ]);
 
     const studentUserIds = uniqueObjectIds(studentDocs.map((s) => s.userId));
     const homeworkIds = homeworkDocs.map((hw) => hw._id);
+    const examSubjectIds = uniqueObjectIds(
+        examDocs.flatMap((d) =>
+            Array.isArray(d.subjectIds) ? d.subjectIds : []
+        )
+    );
 
     const [
         studentUserMap,
@@ -1224,6 +1259,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         publishedActivities,
         recentNotices,
         todayTimetable,
+        examSubjectMap,
     ] = await Promise.all([
         fetchNameMap(COLLECTIONS.USERS, studentUserIds),
         enrichDiaries(diaryDocs),
@@ -1239,6 +1275,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         fetchPublishedActivitiesForAudience(["all", "teachers"], classIds),
         fetchPublishedNoticesForAudience(["all", "teachers"], classIds),
         fetchTodayTimetable({ teacherId: teacherProfile._id }),
+        fetchNameMap(COLLECTIONS.SUBJECTS, examSubjectIds),
     ]);
 
     const submissionCountMap = new Map<string, number>();
@@ -1330,6 +1367,28 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         submissionCount: submissionCountMap.get(hw.id) ?? 0,
     }));
 
+    const upcomingExams: ExamItem[] = examDocs.map((doc) => ({
+        id: doc._id.toString(),
+        name: String(doc.name ?? ""),
+        academicYear: String(doc.academicYear ?? ""),
+        startDate: toIsoString(doc.startDate),
+        endDate: toIsoString(doc.endDate),
+        className:
+            doc.classId instanceof ObjectId
+                ? classMap.get(doc.classId.toString()) ?? null
+                : null,
+        sectionName:
+            doc.sectionId instanceof ObjectId
+                ? sectionMap.get(doc.sectionId.toString()) ?? null
+                : null,
+        subjectNames: (
+            Array.isArray(doc.subjectIds) ? doc.subjectIds : []
+        )
+            .filter((id): id is ObjectId => id instanceof ObjectId)
+            .map((id) => examSubjectMap.get(id.toString()))
+            .filter((n): n is string => Boolean(n)),
+    }));
+
     return {
         role: "teacher",
         hasProfile: true,
@@ -1347,6 +1406,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         recentDiaryEntries,
         upcomingHomework,
         upcomingHomeworkCount,
+        upcomingExams,
         publishedActivities,
         recentNotices,
         todayTimetable,
