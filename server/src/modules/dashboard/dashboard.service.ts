@@ -912,8 +912,30 @@ const getAdminDashboard = async (): Promise<AdminDashboardData> => {
             };
         });
 
+    // Same publish/expiry window as fetchPublishedNoticesForAudience and
+    // the notices module: missing/null publishAt or expiryDate counts as
+    // in-window; direct admin query keeps its existing sort/limit and
+    // school-wide scope (no audience filter).
     const recentNoticeDocs = await getCollection(COLLECTIONS.NOTICES)
-        .find({ status: "published" })
+        .find({
+            $and: [
+                { status: "published" },
+                {
+                    $or: [
+                        { publishAt: { $exists: false } },
+                        { publishAt: null },
+                        { publishAt: { $lte: endOfToday } },
+                    ],
+                },
+                {
+                    $or: [
+                        { expiryDate: { $exists: false } },
+                        { expiryDate: null },
+                        { expiryDate: { $gte: startOfToday } },
+                    ],
+                },
+            ],
+        })
         .sort({ publishAt: -1, createdAt: -1 })
         .limit(5)
         .toArray();
