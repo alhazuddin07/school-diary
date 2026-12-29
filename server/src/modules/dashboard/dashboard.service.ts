@@ -1125,7 +1125,7 @@ const createEmptyTeacherDashboard = (
 const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData> => {
     const userObjectId = toObjectId(userId);
     if (!userObjectId) {
-        return createEmptyTeacherDashboard(false, false);
+        throw new AppError("Invalid user ID format.", 400);
     }
 
     // Resolve teacher profile strictly from authenticated user's ID
@@ -1520,7 +1520,7 @@ const createEmptyStudentDashboard = (
 const getStudentDashboard = async (userId: string): Promise<StudentDashboardData> => {
     const userObjectId = toObjectId(userId);
     if (!userObjectId) {
-        return createEmptyStudentDashboard(false, false);
+        throw new AppError("Invalid user ID format.", 400);
     }
 
     const student = await getCollection(COLLECTIONS.STUDENTS).findOne({
@@ -1854,7 +1854,7 @@ const getParentDashboard = async (
 ): Promise<ParentDashboardData> => {
     const userObjectId = toObjectId(userId);
     if (!userObjectId) {
-        return createEmptyParentDashboard(false, false);
+        throw new AppError("Invalid user ID format.", 400);
     }
 
     // Derive the parent profile strictly from the authenticated user's ID
