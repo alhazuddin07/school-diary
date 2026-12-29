@@ -488,7 +488,12 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
                                 >
                                     <div>
                                         <p className="text-sm font-medium text-gray-900">
-                                            {stu.name}{" "}
+                                            <Link
+                                                href={`/dashboard/students/${stu.id}`}
+                                                className="hover:text-blue-700 hover:underline"
+                                            >
+                                                {stu.name}
+                                            </Link>{" "}
                                             <span className="font-mono text-xs text-gray-500">
                                                 ({stu.studentCode})
                                             </span>
@@ -514,6 +519,15 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
                             ))}
                         </ul>
                     )}
+                    <div className="mt-4 border-t border-gray-100 pt-3">
+                        <Link
+                            href="/dashboard/students"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                        >
+                            View All Students
+                            <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                    </div>
                 </SectionCard>
 
                 <SectionCard
@@ -534,7 +548,12 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
                                 >
                                     <div>
                                         <p className="text-sm font-medium text-gray-900">
-                                            {teacher.name}{" "}
+                                            <Link
+                                                href={`/dashboard/teachers/${teacher.id}`}
+                                                className="hover:text-blue-700 hover:underline"
+                                            >
+                                                {teacher.name}
+                                            </Link>{" "}
                                             <span className="font-mono text-xs text-gray-500">
                                                 ({teacher.employeeId})
                                             </span>
@@ -557,6 +576,15 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
                             ))}
                         </ul>
                     )}
+                    <div className="mt-4 border-t border-gray-100 pt-3">
+                        <Link
+                            href="/dashboard/teachers"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                        >
+                            View All Teachers
+                            <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                    </div>
                 </SectionCard>
             </div>
 
@@ -620,6 +648,15 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
                             ))}
                         </ul>
                     )}
+                    <div className="mt-4 border-t border-gray-100 pt-3">
+                        <Link
+                            href="/dashboard/homework"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                        >
+                            View All Submissions
+                            <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                    </div>
                 </SectionCard>
 
                 <SectionCard
@@ -653,6 +690,15 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
                             ))}
                         </ul>
                     )}
+                    <div className="mt-4 border-t border-gray-100 pt-3">
+                        <Link
+                            href="/dashboard/parent-student-links"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                        >
+                            View All Parent-Student Links
+                            <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                    </div>
                 </SectionCard>
             </div>
 
