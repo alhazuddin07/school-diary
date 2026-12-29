@@ -197,11 +197,13 @@ export default function TeacherDashboard({ data }: TeacherDashboardProps) {
                     title="Today's Attendance Summary"
                     description="Attendance across your assigned classes and sections today"
                     summary={data.todayAttendanceSummary}
+                    viewAllHref="/dashboard/attendance"
                 />
                 <AttendanceSummaryCard
                     title="Overall Attendance Summary"
                     description="All attendance records across your assigned classes and sections"
                     summary={data.attendanceSummary}
+                    viewAllHref="/dashboard/attendance"
                 />
             </div>
 
@@ -210,6 +212,7 @@ export default function TeacherDashboard({ data }: TeacherDashboardProps) {
                 <DiaryEntriesList
                     entries={data.recentDiaryEntries}
                     emptyDescription="Diary entries for your assigned classes and subjects will appear here."
+                    viewAllHref="/dashboard/daily-diary"
                 />
 
                 <SectionCard
@@ -269,6 +272,15 @@ export default function TeacherDashboard({ data }: TeacherDashboardProps) {
                             ))}
                         </ul>
                     )}
+                    <div className="mt-4 border-t border-gray-100 pt-3">
+                        <Link
+                            href="/dashboard/homework"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                        >
+                            View All Homework
+                            <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                    </div>
                 </SectionCard>
             </div>
 
