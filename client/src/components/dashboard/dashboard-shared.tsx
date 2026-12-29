@@ -211,21 +211,24 @@ export function DiaryEntriesList({
 
 interface HomeworkListProps {
     items: HomeworkItem[];
+    title?: string;
+    description?: string;
+    emptyTitle?: string;
     emptyDescription?: string;
 }
 
 export function HomeworkList({
     items,
+    title = "Upcoming Homework",
+    description = "Assignments with upcoming due dates",
+    emptyTitle = "No upcoming homework",
     emptyDescription = "There is no upcoming homework due.",
 }: HomeworkListProps) {
     return (
-        <SectionCard
-            title="Upcoming Homework"
-            description="Assignments with upcoming due dates"
-        >
+        <SectionCard title={title} description={description}>
             {items.length === 0 ? (
                 <EmptyState
-                    title="No upcoming homework"
+                    title={emptyTitle}
                     description={emptyDescription}
                 />
             ) : (

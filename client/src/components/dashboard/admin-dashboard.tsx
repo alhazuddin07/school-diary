@@ -558,6 +558,9 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
                 />
                 <HomeworkList
                     items={data.recentHomework}
+                    title="Recent Homework"
+                    description="Recently created homework assignments"
+                    emptyTitle="No recent homework"
                     emptyDescription="Recently created homework assignments will appear here."
                 />
             </div>
