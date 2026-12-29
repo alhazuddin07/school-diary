@@ -53,6 +53,7 @@ export interface ActivityItem {
     activityType?: string;
     startTime?: string;
     endTime?: string;
+    timeClassification?: "upcoming" | "ongoing" | "ended";
     targetAudience: string;
     status: string;
 }

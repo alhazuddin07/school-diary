@@ -78,7 +78,7 @@ export default function ActivityCoordinatorDashboard({
                 <StatCard
                     title="Upcoming & Ongoing"
                     value={data.upcomingActivitiesCount + data.ongoingActivitiesCount}
-                    subtitle={`${data.ongoingActivitiesCount} today • ${data.upcomingActivitiesCount} upcoming`}
+                    subtitle={`${data.ongoingActivitiesCount} ongoing • ${data.upcomingActivitiesCount} upcoming`}
                     icon={<Calendar className="h-5 w-5" />}
                 />
                 <StatCard
@@ -117,7 +117,7 @@ export default function ActivityCoordinatorDashboard({
                 <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                     <div className="flex items-center gap-2 text-xs font-medium text-blue-700">
                         <Clock className="h-4 w-4" />
-                        Ongoing Today
+                        Ongoing Now
                     </div>
                     <p className="mt-1 text-xl font-bold text-blue-900">
                         {data.ongoingActivitiesCount}
@@ -152,14 +152,25 @@ export default function ActivityCoordinatorDashboard({
                                     className="py-3 first:pt-0 last:pb-0"
                                 >
                                     <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <h4 className="font-medium text-gray-900">
-                                            {activity.title}
-                                        </h4>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <h4 className="font-medium text-gray-900">
+                                                {activity.title}
+                                            </h4>
+                                            {activity.timeClassification === "ongoing" && (
+                                                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                                                    Ongoing
+                                                </span>
+                                            )}
+                                        </div>
                                         <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
                                             {formatDisplayDate(activity.date)}
-                                            {activity.startTime
-                                                ? ` • ${activity.startTime}`
-                                                : ""}
+                                            {activity.startTime && activity.endTime
+                                                ? ` • ${activity.startTime} – ${activity.endTime}`
+                                                : activity.startTime
+                                                  ? ` • ${activity.startTime}`
+                                                  : activity.endTime
+                                                    ? ` • Ends ${activity.endTime}`
+                                                    : ""}
                                         </span>
                                     </div>
                                     <p className="mt-1 line-clamp-2 text-sm text-gray-600">

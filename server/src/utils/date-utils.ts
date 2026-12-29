@@ -38,3 +38,40 @@ export const getDhakaDayOfWeek = (date: Date = new Date()): string => {
         .format(date)
         .toLowerCase();
 };
+
+/**
+ * Returns the current calendar date (YYYY-MM-DD), 24-hour time (HH:MM),
+ * and minutes since midnight (0-1439) in Asia/Dhaka (UTC+6).
+ */
+export const getDhakaDateTimeNow = (
+    date: Date = new Date()
+): {
+    dateKey: string;
+    timeKey: string;
+    minutes: number;
+} => {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: DHAKA_TIMEZONE,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+    }).formatToParts(date);
+
+    const getPart = (type: Intl.DateTimeFormatPartTypes): string =>
+        parts.find((p) => p.type === type)?.value ?? "00";
+
+    const year = getPart("year");
+    const month = getPart("month");
+    const day = getPart("day");
+    const hour = getPart("hour");
+    const minute = getPart("minute");
+
+    return {
+        dateKey: `${year}-${month}-${day}`,
+        timeKey: `${hour}:${minute}`,
+        minutes: Number(hour) * 60 + Number(minute),
+    };
+};

@@ -39,6 +39,7 @@ import type {
 
 import {
     getDhakaDateKey,
+    getDhakaDateTimeNow,
     getDhakaDayOfWeek,
     getDhakaTodayUtcRange,
 } from "../../utils/date-utils.js";
@@ -213,6 +214,79 @@ const enrichHomework = async (docs: Document[]): Promise<HomeworkItem[]> => {
     }));
 };
 
+const HH_MM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const parseTimeToMinutes = (value: unknown): number | null => {
+    if (typeof value !== "string") return null;
+    const trimmed = value.trim();
+    if (!HH_MM_REGEX.test(trimmed)) return null;
+    const [hours, mins] = trimmed.split(":").map(Number);
+    return hours * 60 + mins;
+};
+
+const getActivityDateKey = (doc: Document): string | null => {
+    if (
+        typeof doc.eventDateKey === "string" &&
+        DATE_KEY_REGEX.test(doc.eventDateKey.trim())
+    ) {
+        return doc.eventDateKey.trim();
+    }
+    if (doc.date instanceof Date && !Number.isNaN(doc.date.getTime())) {
+        return doc.date.toISOString().slice(0, 10);
+    }
+    if (typeof doc.date === "string") {
+        const parsed = new Date(doc.date);
+        if (!Number.isNaN(parsed.getTime())) {
+            return parsed.toISOString().slice(0, 10);
+        }
+    }
+    return null;
+};
+
+type ActivityTimeClassification = "upcoming" | "ongoing" | "ended";
+
+const classifyPublishedActivityByDhakaTime = (
+    doc: Document,
+    nowDateKey: string,
+    nowMinutes: number
+): ActivityTimeClassification => {
+    const activityDateKey = getActivityDateKey(doc);
+    if (!activityDateKey) {
+        return "ended";
+    }
+    if (activityDateKey > nowDateKey) {
+        return "upcoming";
+    }
+    if (activityDateKey < nowDateKey) {
+        return "ended";
+    }
+
+    const startMinutes = parseTimeToMinutes(doc.startTime);
+    const endMinutes = parseTimeToMinutes(doc.endTime);
+
+    if (
+        startMinutes !== null &&
+        endMinutes !== null &&
+        endMinutes > startMinutes
+    ) {
+        if (nowMinutes < startMinutes) {
+            return "upcoming";
+        }
+        if (nowMinutes < endMinutes) {
+            return "ongoing";
+        }
+        return "ended";
+    }
+
+    // Missing or invalid interval for today: do not invent times and do not
+    // classify as ongoing. Only mark upcoming if a valid startTime is ahead.
+    if (startMinutes !== null && nowMinutes < startMinutes) {
+        return "upcoming";
+    }
+    return "ended";
+};
+
 const mapActivities = (docs: Document[]): ActivityItem[] => {
     return docs.map((doc) => ({
         id: doc._id.toString(),
@@ -223,8 +297,15 @@ const mapActivities = (docs: Document[]): ActivityItem[] => {
         activityType:
             typeof doc.activityType === "string" ? doc.activityType : undefined,
         startTime:
-            typeof doc.startTime === "string" ? doc.startTime : undefined,
-        endTime: typeof doc.endTime === "string" ? doc.endTime : undefined,
+            typeof doc.startTime === "string" &&
+            HH_MM_REGEX.test(doc.startTime.trim())
+                ? doc.startTime.trim()
+                : undefined,
+        endTime:
+            typeof doc.endTime === "string" &&
+            HH_MM_REGEX.test(doc.endTime.trim())
+                ? doc.endTime.trim()
+                : undefined,
         // Mirror the activities module's normalization so status/audience
         // are always present (admin oversight relies on them): unknown or
         // missing status -> published, audience -> all.
@@ -2320,36 +2401,20 @@ const getActivityCoordinatorDashboard = async (
     const [
         totalActivities,
         draftActivities,
-        publishedActivities,
-        upcomingActivitiesCount,
-        ongoingActivitiesCount,
+        publishedDocs,
         completedStatusCount,
-        pastPublishedCount,
         cancelledActivitiesCount,
         unknownStatusActivitiesCount,
         ownedActivityIds,
         recentDocs,
-        upcomingDocs,
     ] = await Promise.all([
         activitiesCol.countDocuments(ownerFilter),
         activitiesCol.countDocuments({ ...ownerFilter, status: "draft" }),
-        activitiesCol.countDocuments({ ...ownerFilter, status: "published" }),
-        activitiesCol.countDocuments({
-            ...ownerFilter,
-            status: "published",
-            date: { $gt: endOfToday },
-        }),
-        activitiesCol.countDocuments({
-            ...ownerFilter,
-            status: "published",
-            date: { $gte: startOfToday, $lte: endOfToday },
-        }),
+        activitiesCol
+            .find({ ...ownerFilter, status: "published" })
+            .sort({ date: 1, startTime: 1 })
+            .toArray(),
         activitiesCol.countDocuments({ ...ownerFilter, status: "completed" }),
-        activitiesCol.countDocuments({
-            ...ownerFilter,
-            status: "published",
-            date: { $lt: startOfToday },
-        }),
         activitiesCol.countDocuments({ ...ownerFilter, status: "cancelled" }),
         activitiesCol.countDocuments({
             ...ownerFilter,
@@ -2363,16 +2428,38 @@ const getActivityCoordinatorDashboard = async (
             .sort({ createdAt: -1, _id: -1 })
             .limit(5)
             .toArray(),
-        activitiesCol
-            .find({
-                ...ownerFilter,
-                status: "published",
-                date: { $gte: startOfToday },
-            })
-            .sort({ date: 1, startTime: 1 })
-            .limit(5)
-            .toArray(),
     ]);
+
+    const { dateKey: nowDateKey, minutes: nowMinutes } = getDhakaDateTimeNow();
+    const publishedActivities = publishedDocs.length;
+    let upcomingActivitiesCount = 0;
+    let ongoingActivitiesCount = 0;
+    let pastPublishedCount = 0;
+    const scheduleCandidates: {
+        doc: Document;
+        classification: ActivityTimeClassification;
+    }[] = [];
+
+    for (const doc of publishedDocs) {
+        const classification = classifyPublishedActivityByDhakaTime(
+            doc,
+            nowDateKey,
+            nowMinutes
+        );
+        if (classification === "upcoming") {
+            upcomingActivitiesCount += 1;
+            if (scheduleCandidates.length < 5) {
+                scheduleCandidates.push({ doc, classification });
+            }
+        } else if (classification === "ongoing") {
+            ongoingActivitiesCount += 1;
+            if (scheduleCandidates.length < 5) {
+                scheduleCandidates.push({ doc, classification });
+            }
+        } else {
+            pastPublishedCount += 1;
+        }
+    }
 
     const ownedIds = ownedActivityIds.map((d) => d._id);
     // Participant counts are participation records (one per
@@ -2451,7 +2538,12 @@ const getActivityCoordinatorDashboard = async (
         attendedParticipantsCount,
         absentParticipantsCount,
         recentlyCreatedActivities: mapActivities(recentDocs),
-        upcomingActivities: mapActivities(upcomingDocs),
+        upcomingActivities: mapActivities(
+            scheduleCandidates.map((item) => item.doc)
+        ).map((item, idx) => ({
+            ...item,
+            timeClassification: scheduleCandidates[idx].classification,
+        })),
         recentNotices: mapNotices(ownedNoticeDocs),
     };
 };
