@@ -321,25 +321,14 @@ export const ROLE_NAV_ITEMS: Record<UserRole, DashboardNavItem[]> = {
             label: "Activities",
             href: "/dashboard/activities",
             icon: "Sparkles",
-            description: "Create and manage co-curricular activities.",
+            description:
+                "Create activities, manage participants, and mark event attendance.",
         },
         {
             label: "Notices",
             href: "/dashboard/notices",
             icon: "Megaphone",
             description: "Create and manage your notices and announcements.",
-        },
-        {
-            label: "Participants",
-            href: "/dashboard/participants",
-            icon: "Users",
-            description: "View and manage registered activity participants.",
-        },
-        {
-            label: "Activity Attendance",
-            href: "/dashboard/activity-attendance",
-            icon: "ClipboardCheck",
-            description: "Track attendance for scheduled activities.",
         },
     ],
 };
