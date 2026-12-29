@@ -513,6 +513,7 @@ const getAdminDashboard = async (): Promise<AdminDashboardData> => {
     const teachersCol = getCollection(COLLECTIONS.TEACHERS);
     const diariesCol = getCollection(COLLECTIONS.DAILY_DIARIES);
     const activitiesCol = getCollection(COLLECTIONS.ACTIVITIES);
+    const examsCol = getCollection(COLLECTIONS.EXAMS);
 
     const { startOfToday, endOfToday } = getTodayRange();
 
@@ -539,6 +540,8 @@ const getAdminDashboard = async (): Promise<AdminDashboardData> => {
         recentSubmissionDocs,
         recentParentLinkDocs,
         recentActivityDocs,
+        examStatusRows,
+        upcomingExamsCount,
     ] = await Promise.all([
         countActiveBreakdown(COLLECTIONS.STUDENTS),
         countActiveBreakdown(COLLECTIONS.TEACHERS),
@@ -618,6 +621,27 @@ const getAdminDashboard = async (): Promise<AdminDashboardData> => {
             .limit(5)
             .toArray(),
         activitiesCol.find({}).sort({ date: -1 }).limit(5).toArray(),
+        examsCol
+            .aggregate<{ _id: string | null; count: number }>([
+                {
+                    $group: {
+                        _id: "$status",
+                        count: { $sum: 1 },
+                    },
+                },
+            ])
+            .toArray(),
+        // Upcoming uses normalized status semantics (matching the
+        // breakdown below and normalizeExamStatus in exams): published,
+        // plus scheduled and any missing/unknown status (treated as
+        // scheduled) — i.e. anything not draft/published.
+        examsCol.countDocuments({
+            $or: [
+                { status: "published" },
+                { status: { $nin: ["draft", "published"] } },
+            ],
+            endDate: { $gte: startOfToday },
+        }),
     ]);
 
     // Batch lookup IDs for recent items without loading entire collections
@@ -773,6 +797,33 @@ const getAdminDashboard = async (): Promise<AdminDashboardData> => {
         }
     }
 
+    // Unknown/missing statuses count as scheduled, mirroring
+    // normalizeExamStatus in the exams module, so
+    // draft + scheduled + published always equals total. Upcoming is a
+    // subset of scheduled + published (not yet ended), not an
+    // additional disjoint category.
+    let totalExams = 0;
+    let draftExams = 0;
+    let scheduledExams = 0;
+    let publishedExams = 0;
+    for (const row of examStatusRows) {
+        totalExams += row.count;
+        if (row._id === "draft") {
+            draftExams += row.count;
+        } else if (row._id === "published") {
+            publishedExams += row.count;
+        } else {
+            scheduledExams += row.count;
+        }
+    }
+    const examStats = {
+        total: totalExams,
+        draft: draftExams,
+        scheduled: scheduledExams,
+        published: publishedExams,
+        upcoming: upcomingExamsCount,
+    };
+
     const recentStudents: AdminRecentStudentItem[] = recentStudentDocs.map(
         (doc) => ({
             id: doc._id.toString(),
@@ -897,6 +948,7 @@ const getAdminDashboard = async (): Promise<AdminDashboardData> => {
             evaluated,
             returned,
         },
+        examStats,
         recentStudents,
         recentTeachers,
         recentDiaryEntries,

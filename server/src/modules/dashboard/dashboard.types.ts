@@ -260,6 +260,13 @@ export interface AdminDashboardData {
         evaluated: number;
         returned: number;
     };
+    examStats: {
+        total: number;
+        draft: number;
+        scheduled: number;
+        published: number;
+        upcoming: number;
+    };
     recentStudents: AdminRecentStudentItem[];
     recentTeachers: AdminRecentTeacherItem[];
     recentDiaryEntries: DiaryEntryItem[];

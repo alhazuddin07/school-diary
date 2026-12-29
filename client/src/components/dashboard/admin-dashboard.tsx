@@ -1,9 +1,11 @@
 import Link from "next/link";
 import {
     ArrowRight,
+    Award,
     BookOpen,
     BookText,
     Calendar,
+    CalendarDays,
     ClipboardCheck,
     ClipboardList,
     FileEdit,
@@ -11,6 +13,7 @@ import {
     Layers,
     Link2,
     MapPin,
+    Megaphone,
     School,
     ShieldCheck,
     UserCheck,
@@ -99,6 +102,30 @@ const MANAGEMENT_SHORTCUTS = [
         href: "/dashboard/homework",
         description: "Manage assignments & evaluations",
         icon: FileEdit,
+    },
+    {
+        label: "Exams",
+        href: "/dashboard/exams",
+        description: "Schedule exams, enter marks, and publish results",
+        icon: Award,
+    },
+    {
+        label: "Timetable",
+        href: "/dashboard/timetable",
+        description: "Manage weekly class timetables",
+        icon: CalendarDays,
+    },
+    {
+        label: "Activities",
+        href: "/dashboard/activities",
+        description: "Create, publish, and manage school events and activities",
+        icon: Calendar,
+    },
+    {
+        label: "Notices",
+        href: "/dashboard/notices",
+        description: "Publish and manage school-wide notices and announcements",
+        icon: Megaphone,
     },
 ] as const;
 
@@ -321,6 +348,60 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
                         </p>
                     </div>
                 </div>
+            </SectionCard>
+
+            {/* Exam Overview */}
+            <SectionCard
+                title="Exam Overview"
+                description="School-wide exam counts by status"
+            >
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                    <div className="rounded-lg bg-gray-50 p-3.5">
+                        <p className="text-xs font-medium text-gray-500">
+                            Total Exams
+                        </p>
+                        <p className="mt-1 text-2xl font-bold text-gray-900">
+                            {data.examStats.total}
+                        </p>
+                    </div>
+                    <div className="rounded-lg bg-amber-50 p-3.5">
+                        <p className="text-xs font-medium text-amber-700">
+                            Draft
+                        </p>
+                        <p className="mt-1 text-2xl font-bold text-amber-900">
+                            {data.examStats.draft}
+                        </p>
+                    </div>
+                    <div className="rounded-lg bg-blue-50 p-3.5">
+                        <p className="text-xs font-medium text-blue-700">
+                            Scheduled
+                        </p>
+                        <p className="mt-1 text-2xl font-bold text-blue-900">
+                            {data.examStats.scheduled}
+                        </p>
+                    </div>
+                    <div className="rounded-lg bg-emerald-50 p-3.5">
+                        <p className="text-xs font-medium text-emerald-700">
+                            Published
+                        </p>
+                        <p className="mt-1 text-2xl font-bold text-emerald-900">
+                            {data.examStats.published}
+                        </p>
+                    </div>
+                    <div className="rounded-lg bg-purple-50 p-3.5">
+                        <p className="text-xs font-medium text-purple-700">
+                            Upcoming
+                        </p>
+                        <p className="mt-1 text-2xl font-bold text-purple-900">
+                            {data.examStats.upcoming}
+                        </p>
+                    </div>
+                </div>
+                <p className="mt-3 text-xs text-gray-500">
+                    Upcoming counts scheduled and published exams that have
+                    not ended yet, so it overlaps the scheduled and
+                    published counts above.
+                </p>
             </SectionCard>
 
             {/* Management Shortcuts */}
