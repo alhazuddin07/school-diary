@@ -272,6 +272,15 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
                             </table>
                         </div>
                     )}
+                    <div className="mt-4 border-t border-gray-100 pt-3">
+                        <Link
+                            href="/dashboard/attendance"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                        >
+                            View All Attendance
+                            <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                    </div>
                 </SectionCard>
 
                 <SectionCard

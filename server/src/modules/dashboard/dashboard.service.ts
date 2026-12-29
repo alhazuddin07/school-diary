@@ -595,7 +595,27 @@ const getAdminDashboard = async (): Promise<AdminDashboardData> => {
                         excused: {
                             $sum: { $cond: [{ $eq: ["$status", "excused"] }, 1, 0] },
                         },
-                        total: { $sum: 1 },
+                        // Denominator parity with buildAttendanceSummary:
+                        // only the four recognized statuses count.
+                        total: {
+                            $sum: {
+                                $cond: [
+                                    {
+                                        $in: [
+                                            "$status",
+                                            [
+                                                "present",
+                                                "absent",
+                                                "late",
+                                                "excused",
+                                            ],
+                                        ],
+                                    },
+                                    1,
+                                    0,
+                                ],
+                            },
+                        },
                     },
                 },
                 { $sort: { total: -1 } },
