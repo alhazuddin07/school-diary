@@ -2291,6 +2291,8 @@ const getActivityCoordinatorDashboard = async (
             ongoingActivitiesCount: 0,
             completedActivitiesCount: 0,
             cancelledActivitiesCount: 0,
+            pastPublishedActivitiesCount: 0,
+            unknownStatusActivitiesCount: 0,
             registeredParticipantsCount: 0,
             recentlyCreatedActivities: [],
             upcomingActivities: [],
@@ -2322,6 +2324,7 @@ const getActivityCoordinatorDashboard = async (
         completedStatusCount,
         pastPublishedCount,
         cancelledActivitiesCount,
+        unknownStatusActivitiesCount,
         ownedActivityIds,
         recentDocs,
         upcomingDocs,
@@ -2346,6 +2349,10 @@ const getActivityCoordinatorDashboard = async (
             date: { $lt: startOfToday },
         }),
         activitiesCol.countDocuments({ ...ownerFilter, status: "cancelled" }),
+        activitiesCol.countDocuments({
+            ...ownerFilter,
+            status: { $nin: [...ACTIVITY_STATUSES] },
+        }),
         activitiesCol
             .find(ownerFilter, { projection: { _id: 1 } })
             .toArray(),
@@ -2409,8 +2416,15 @@ const getActivityCoordinatorDashboard = async (
         publishedActivities,
         upcomingActivitiesCount,
         ongoingActivitiesCount,
-        completedActivitiesCount: completedStatusCount + pastPublishedCount,
+        // Status buckets partition totalActivities exactly:
+        // draft + published + completed + cancelled + unknownStatus.
+        // past/ongoing/upcoming are derived date subsets of the stored
+        // published bucket (past + ongoing + upcoming = published) and
+        // are not added into completed.
+        completedActivitiesCount: completedStatusCount,
         cancelledActivitiesCount,
+        pastPublishedActivitiesCount: pastPublishedCount,
+        unknownStatusActivitiesCount,
         registeredParticipantsCount,
         recentlyCreatedActivities: mapActivities(recentDocs),
         upcomingActivities: mapActivities(upcomingDocs),

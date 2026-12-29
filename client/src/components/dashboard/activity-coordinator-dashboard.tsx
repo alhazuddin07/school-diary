@@ -27,6 +27,19 @@ interface ActivityCoordinatorDashboardProps {
 export default function ActivityCoordinatorDashboard({
     data,
 }: ActivityCoordinatorDashboardProps) {
+    // Status buckets are mutually exclusive and sum to totalActivities.
+    const totalSubtitleParts = [
+        `${data.draftActivities} drafts`,
+        `${data.publishedActivities} published`,
+        `${data.completedActivitiesCount} completed`,
+        `${data.cancelledActivitiesCount} cancelled`,
+    ];
+    if (data.unknownStatusActivitiesCount > 0) {
+        totalSubtitleParts.push(
+            `${data.unknownStatusActivitiesCount} unknown status`
+        );
+    }
+
     return (
         <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -52,7 +65,7 @@ export default function ActivityCoordinatorDashboard({
                 <StatCard
                     title="Total Created"
                     value={data.totalActivities}
-                    subtitle={`${data.draftActivities} drafts • ${data.publishedActivities} published`}
+                    subtitle={totalSubtitleParts.join(" • ")}
                     icon={<Sparkles className="h-5 w-5" />}
                 />
                 <StatCard
@@ -62,9 +75,9 @@ export default function ActivityCoordinatorDashboard({
                     icon={<Calendar className="h-5 w-5" />}
                 />
                 <StatCard
-                    title="Completed & Cancelled"
+                    title="Completed"
                     value={data.completedActivitiesCount}
-                    subtitle={`${data.cancelledActivitiesCount} cancelled`}
+                    subtitle={`${data.cancelledActivitiesCount} cancelled • ${data.pastPublishedActivitiesCount} past published`}
                     icon={<CheckCircle2 className="h-5 w-5" />}
                 />
                 <StatCard
