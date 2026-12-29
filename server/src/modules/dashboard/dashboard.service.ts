@@ -3,6 +3,10 @@ import { ObjectId, type Document, type Filter } from "mongodb";
 import { COLLECTIONS } from "../../config/collections.js";
 import { getCollection } from "../../config/database.js";
 import type { ChildHomeworkStatus } from "../homework/homework.types.js";
+import {
+    ACTIVITY_STATUSES,
+    TARGET_AUDIENCES,
+} from "../activities/activities.types.js";
 import type { AuthenticatedUser } from "../../types/auth.types.js";
 import AppError from "../../utils/app-error.js";
 import type {
@@ -221,11 +225,19 @@ const mapActivities = (docs: Document[]): ActivityItem[] => {
         startTime:
             typeof doc.startTime === "string" ? doc.startTime : undefined,
         endTime: typeof doc.endTime === "string" ? doc.endTime : undefined,
+        // Mirror the activities module's normalization so status/audience
+        // are always present (admin oversight relies on them): unknown or
+        // missing status -> published, audience -> all.
         targetAudience:
-            typeof doc.targetAudience === "string"
+            typeof doc.targetAudience === "string" &&
+            (TARGET_AUDIENCES as readonly string[]).includes(doc.targetAudience)
                 ? doc.targetAudience
-                : undefined,
-        status: typeof doc.status === "string" ? doc.status : undefined,
+                : "all",
+        status:
+            typeof doc.status === "string" &&
+            (ACTIVITY_STATUSES as readonly string[]).includes(doc.status)
+                ? doc.status
+                : "published",
     }));
 };
 

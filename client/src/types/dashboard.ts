@@ -53,8 +53,8 @@ export interface ActivityItem {
     activityType?: string;
     startTime?: string;
     endTime?: string;
-    targetAudience?: string;
-    status?: string;
+    targetAudience: string;
+    status: string;
 }
 
 export interface DiaryEntryItem {

@@ -136,6 +136,27 @@ const ATTENDANCE_BADGES: Record<string, string> = {
     excused: "bg-sky-50 text-sky-700",
 };
 
+const ACTIVITY_STATUS_BADGES: Record<string, string> = {
+    draft: "bg-amber-50 text-amber-700",
+    published: "bg-emerald-50 text-emerald-700",
+    cancelled: "bg-rose-50 text-rose-700",
+    completed: "bg-sky-50 text-sky-700",
+};
+
+const ACTIVITY_AUDIENCE_LABELS: Record<string, string> = {
+    all: "All",
+    students: "Students",
+    teachers: "Teachers",
+    parents: "Parents",
+    selected_classes: "Selected classes",
+};
+
+const formatActivityBadgeLabel = (value: string): string =>
+    ACTIVITY_AUDIENCE_LABELS[value] ??
+    value
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+
 export default function AdminDashboard({ data }: AdminDashboardProps) {
     return (
         <div className="space-y-6">
@@ -640,9 +661,25 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
                                 className="py-3 first:pt-0 last:pb-0"
                             >
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <h4 className="font-medium text-gray-900">
-                                        {activity.title}
-                                    </h4>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span
+                                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
+                                                ACTIVITY_STATUS_BADGES[
+                                                    activity.status
+                                                ] ?? "bg-gray-100 text-gray-600"
+                                            }`}
+                                        >
+                                            {formatActivityBadgeLabel(activity.status)}
+                                        </span>
+                                        <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600">
+                                            {formatActivityBadgeLabel(
+                                                activity.targetAudience
+                                            )}
+                                        </span>
+                                        <h4 className="font-medium text-gray-900">
+                                            {activity.title}
+                                        </h4>
+                                    </div>
                                     <span className="inline-flex items-center gap-1 text-xs text-gray-500">
                                         <Calendar className="h-3.5 w-3.5" />
                                         {formatDisplayDate(activity.date)}
@@ -659,6 +696,15 @@ export default function AdminDashboard({ data }: AdminDashboardProps) {
                         ))}
                     </ul>
                 )}
+                <div className="mt-4 border-t border-gray-100 pt-3">
+                    <Link
+                        href="/dashboard/activities"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                    >
+                        View All Activities
+                        <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                </div>
             </SectionCard>
 
             <RecentNoticesCard notices={data.recentNotices} />
