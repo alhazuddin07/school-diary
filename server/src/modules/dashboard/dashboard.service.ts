@@ -1105,6 +1105,20 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
     }
 
     const classSectionFilters = Array.from(classSectionPairMap.values());
+
+    // Counts derive from distinct IDs in the validated pairs/triples only,
+    // so malformed ObjectIds and duplicate assignment docs cannot inflate
+    // them (raw assignment-wide ID lists are still used for name lookups).
+    const assignedClassesCount = new Set(
+        classSectionFilters.map((f) => f.classId.toString())
+    ).size;
+    const assignedSectionsCount = new Set(
+        classSectionFilters.map((f) => f.sectionId.toString())
+    ).size;
+    const assignedSubjectsCount = new Set(
+        assignmentTriples.map((t) => t.subjectId.toString())
+    ).size;
+
     const { startOfToday, endOfToday } = getTodayRange();
 
     const [
@@ -1269,9 +1283,9 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         role: "teacher",
         hasProfile: true,
         isActive: true,
-        assignedClassesCount: classIds.length,
-        assignedSectionsCount: assignedClasses.length,
-        assignedSubjectsCount: assignedSubjects.length,
+        assignedClassesCount,
+        assignedSectionsCount,
+        assignedSubjectsCount,
         totalStudents: students.length,
         assignedClasses,
         assignedSubjects,
