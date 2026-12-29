@@ -212,7 +212,9 @@ export interface AdminRecentAttendanceItem {
     className: string | null;
     sectionName: string | null;
     date: string;
-    status: "present" | "absent" | "late" | "excused";
+    // Recognized statuses pass through exactly; unknown stored values are
+    // preserved as-is and missing/invalid ones become "unknown".
+    status: string;
 }
 
 export interface AdminRecentStudentItem {

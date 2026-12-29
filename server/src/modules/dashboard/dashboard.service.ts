@@ -805,11 +805,14 @@ const getAdminDashboard = async (): Promise<AdminDashboardData> => {
                         : null,
                 date: toIsoString(doc.date),
                 status:
+                    doc.status === "present" ||
                     doc.status === "absent" ||
                     doc.status === "late" ||
                     doc.status === "excused"
                         ? doc.status
-                        : "present",
+                        : typeof doc.status === "string" && doc.status !== ""
+                          ? doc.status
+                          : "unknown",
             };
         }
     );
