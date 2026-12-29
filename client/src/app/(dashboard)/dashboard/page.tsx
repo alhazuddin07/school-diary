@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 import ActivityCoordinatorDashboard from "@/components/dashboard/activity-coordinator-dashboard";
 import AdminDashboard from "@/components/dashboard/admin-dashboard";
@@ -18,7 +19,10 @@ export default function DashboardPage() {
     const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
     const [isLoadingData, setIsLoadingData] = useState(true);
     const [isSwitchingChild, setIsSwitchingChild] = useState(false);
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [errorState, setErrorState] = useState<{
+        message: string;
+        status?: number;
+    } | null>(null);
     const [retryCounter, setRetryCounter] = useState(0);
 
     useEffect(() => {
@@ -34,7 +38,7 @@ export default function DashboardPage() {
             .then((data) => {
                 if (!isCancelled) {
                     setDashboardData(data);
-                    setErrorMessage(null);
+                    setErrorState(null);
                 }
             })
             .catch((error) => {
@@ -42,10 +46,11 @@ export default function DashboardPage() {
                     return;
                 }
 
+                const status =
+                    error instanceof DashboardApiError ? error.status : undefined;
+
                 const isForbiddenChildSelection =
-                    requestedStudentId !== null &&
-                    error instanceof DashboardApiError &&
-                    error.status === 403;
+                    requestedStudentId !== null && status === 403;
 
                 if (isForbiddenChildSelection) {
                     // Selected child is no longer accessible: clear the
@@ -53,16 +58,18 @@ export default function DashboardPage() {
                     // all-children dashboard instead of surfacing an
                     // error that Retry would loop on.
                     isRecovering = true;
-                    setErrorMessage(null);
+                    setErrorState(null);
                     setSelectedStudentId(null);
                     return;
                 }
 
-                setErrorMessage(
-                    error instanceof Error
-                        ? error.message
-                        : "Unable to load dashboard."
-                );
+                setErrorState({
+                    message:
+                        error instanceof Error
+                            ? error.message
+                            : "Unable to load dashboard.",
+                    status,
+                });
             })
             .finally(() => {
                 if (!isCancelled && !isRecovering) {
@@ -78,7 +85,7 @@ export default function DashboardPage() {
 
     const handleRetry = () => {
         setIsLoadingData(true);
-        setErrorMessage(null);
+        setErrorState(null);
         setRetryCounter((prev) => prev + 1);
     };
 
@@ -115,10 +122,42 @@ export default function DashboardPage() {
         );
     }
 
-    if (errorMessage) {
+    if (errorState) {
+        if (errorState.status === 401) {
+            return (
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+                    <div>
+                        <p className="font-semibold">
+                            Session expired or authentication required
+                        </p>
+                        <p className="mt-1 text-xs text-amber-800">
+                            {errorState.message} Please sign in again to access your dashboard.
+                        </p>
+                    </div>
+                    <Link
+                        href="/sign-in"
+                        className="rounded-lg bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
+                    >
+                        Sign In
+                    </Link>
+                </div>
+            );
+        }
+
+        if (errorState.status === 403) {
+            return (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+                    <p className="font-semibold">Access denied</p>
+                    <p className="mt-1 text-xs text-rose-700">
+                        {errorState.message} Please contact your school administrator if you believe this is an error.
+                    </p>
+                </div>
+            );
+        }
+
         return (
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-                <span>{errorMessage}</span>
+                <span>{errorState.message}</span>
                 <button
                     type="button"
                     onClick={handleRetry}
