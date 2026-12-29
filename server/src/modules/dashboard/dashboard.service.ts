@@ -1143,7 +1143,10 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
             : Promise.resolve({ ...EMPTY_ATTENDANCE }),
         assignmentTriples.length > 0
             ? getCollection(COLLECTIONS.DAILY_DIARIES)
-                  .find({ $or: assignmentTriples })
+                  .find({
+                      teacherId: teacherProfile._id,
+                      $or: assignmentTriples,
+                  })
                   .sort({ date: -1, createdAt: -1 })
                   .limit(5)
                   .toArray()
@@ -1151,6 +1154,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         assignmentTriples.length > 0
             ? getCollection(COLLECTIONS.HOMEWORK)
                   .find({
+                      teacherId: teacherProfile._id,
                       $or: assignmentTriples,
                       dueDate: { $gte: startOfToday },
                   })
