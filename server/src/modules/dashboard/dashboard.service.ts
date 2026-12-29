@@ -1133,6 +1133,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         diaryDocs,
         homeworkDocs,
         upcomingHomeworkCount,
+        totalStudentsCount,
     ] = await Promise.all([
         fetchNameMap(COLLECTIONS.CLASSES, classIds),
         fetchNameMap(COLLECTIONS.SECTIONS, sectionIds),
@@ -1164,6 +1165,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
                       isActive: { $ne: false },
                   })
                   .sort({ rollNumber: 1 })
+                  .limit(10)
                   .toArray()
             : Promise.resolve([]),
         classSectionFilters.length > 0
@@ -1201,6 +1203,12 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
                   teacherId: teacherProfile._id,
                   $or: assignmentTriples,
                   dueDate: { $gte: startOfToday },
+              })
+            : Promise.resolve(0),
+        classSectionFilters.length > 0
+            ? getCollection(COLLECTIONS.STUDENTS).countDocuments({
+                  $or: classSectionFilters,
+                  isActive: { $ne: false },
               })
             : Promise.resolve(0),
     ]);
@@ -1329,7 +1337,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         assignedClassesCount,
         assignedSectionsCount,
         assignedSubjectsCount,
-        totalStudents: students.length,
+        totalStudents: totalStudentsCount,
         assignedClasses,
         assignedSubjects,
         teachingAssignments,

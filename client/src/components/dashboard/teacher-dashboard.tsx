@@ -133,7 +133,11 @@ export default function TeacherDashboard({ data }: TeacherDashboardProps) {
             {/* Student Overview */}
             <SectionCard
                 title="Student Overview"
-                description="Students enrolled in your assigned classes and sections"
+                description={
+                    data.totalStudents > data.students.length
+                        ? `Preview: showing ${data.students.length} of ${data.totalStudents} students in your assigned classes and sections`
+                        : "Students enrolled in your assigned classes and sections"
+                }
             >
                 {data.students.length === 0 ? (
                     <EmptyState
