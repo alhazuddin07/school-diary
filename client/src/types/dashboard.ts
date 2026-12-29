@@ -316,6 +316,9 @@ export interface TeacherAssignmentDetailItem {
     subjectId: string;
     subjectName: string;
     subjectCode: string;
+    classIsActive: boolean;
+    sectionIsActive: boolean;
+    subjectIsActive: boolean;
 }
 
 export interface TeacherStudentItem {

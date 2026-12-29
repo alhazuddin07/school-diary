@@ -1124,6 +1124,8 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
     const [
         classMap,
         sectionMap,
+        classActiveDocs,
+        sectionActiveDocs,
         subjectDocs,
         studentDocs,
         attendanceSummary,
@@ -1134,6 +1136,22 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
     ] = await Promise.all([
         fetchNameMap(COLLECTIONS.CLASSES, classIds),
         fetchNameMap(COLLECTIONS.SECTIONS, sectionIds),
+        classIds.length > 0
+            ? getCollection(COLLECTIONS.CLASSES)
+                  .find(
+                      { _id: { $in: classIds } },
+                      { projection: { isActive: 1 } }
+                  )
+                  .toArray()
+            : Promise.resolve([]),
+        sectionIds.length > 0
+            ? getCollection(COLLECTIONS.SECTIONS)
+                  .find(
+                      { _id: { $in: sectionIds } },
+                      { projection: { isActive: 1 } }
+                  )
+                  .toArray()
+            : Promise.resolve([]),
         subjectIds.length > 0
             ? getCollection(COLLECTIONS.SUBJECTS)
                   .find({ _id: { $in: subjectIds } })
@@ -1220,12 +1238,34 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         submissionCountMap.set(row._id.toString(), row.count);
     }
 
-    const subjectMap = new Map<string, { name: string; code: string }>();
+    // Retained-but-flagged convention (mirrors admin assignments): inactive
+    // classes/sections/subjects stay visible in assignments and related
+    // data, with activity flags so the UI can mark them. Missing docs or
+    // missing fields default to active (`isActive !== false`).
+    const inactiveClassIds = new Set(
+        classActiveDocs
+            .filter((d) => d.isActive === false)
+            .map((d) => d._id.toString())
+    );
+    const inactiveSectionIds = new Set(
+        sectionActiveDocs
+            .filter((d) => d.isActive === false)
+            .map((d) => d._id.toString())
+    );
+
+    const subjectMap = new Map<
+        string,
+        { name: string; code: string; isActive: boolean }
+    >();
     const assignedSubjects: TeacherDashboardData["assignedSubjects"] = subjectDocs.map(
         (sub) => {
             const name = String(sub.name ?? "");
             const code = String(sub.code ?? "");
-            subjectMap.set(sub._id.toString(), { name, code });
+            subjectMap.set(sub._id.toString(), {
+                name,
+                code,
+                isActive: sub.isActive !== false,
+            });
             return {
                 subjectId: sub._id.toString(),
                 name,
@@ -1258,6 +1298,9 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
                 subjectId: subId,
                 subjectName: subInfo?.name ?? "Unknown Subject",
                 subjectCode: subInfo?.code ?? "",
+                classIsActive: !inactiveClassIds.has(cId),
+                sectionIsActive: !inactiveSectionIds.has(sId),
+                subjectIsActive: subInfo?.isActive ?? true,
             };
         });
 

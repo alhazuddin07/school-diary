@@ -111,6 +111,14 @@ export default function TeacherDashboard({ data }: TeacherDashboardProps) {
                                             {assignment.subjectCode}
                                         </span>
                                     )}
+                                    {(assignment.classIsActive === false ||
+                                        assignment.sectionIsActive === false ||
+                                        assignment.subjectIsActive ===
+                                            false) && (
+                                        <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+                                            Inactive
+                                        </span>
+                                    )}
                                 </div>
                                 <p className="mt-1.5 text-xs text-gray-600">
                                     {assignment.className} • Section{" "}
