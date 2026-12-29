@@ -306,9 +306,9 @@ const mapActivities = (docs: Document[]): ActivityItem[] => {
             HH_MM_REGEX.test(doc.endTime.trim())
                 ? doc.endTime.trim()
                 : undefined,
-        // Mirror the activities module's normalization so status/audience
-        // are always present (admin oversight relies on them): unknown or
-        // missing status -> published, audience -> all.
+        // Preserve valid stored statuses; never silently label missing or
+        // unknown statuses as "published" (consistent with status: "published"
+        // queries and unknownStatusActivitiesCount).
         targetAudience:
             typeof doc.targetAudience === "string" &&
             (TARGET_AUDIENCES as readonly string[]).includes(doc.targetAudience)
@@ -318,7 +318,7 @@ const mapActivities = (docs: Document[]): ActivityItem[] => {
             typeof doc.status === "string" &&
             (ACTIVITY_STATUSES as readonly string[]).includes(doc.status)
                 ? doc.status
-                : "published",
+                : "unknown",
     }));
 };
 

@@ -288,7 +288,7 @@ export default function ActivityCoordinatorDashboard({
                                                 {activity.title}
                                             </h4>
                                             <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium capitalize text-gray-700">
-                                                {activity.status ?? "published"}
+                                                {activity.status ?? "unknown"}
                                             </span>
                                         </div>
                                         <p className="mt-1 text-xs text-gray-500">
