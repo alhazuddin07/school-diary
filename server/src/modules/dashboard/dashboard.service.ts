@@ -1034,6 +1034,7 @@ const createEmptyTeacherDashboard = (
     todayAttendanceSummary: { ...EMPTY_ATTENDANCE },
     recentDiaryEntries: [],
     upcomingHomework: [],
+    upcomingHomeworkCount: 0,
     publishedActivities: [],
     recentNotices: [],
     todayTimetable: [],
@@ -1115,6 +1116,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         todayAttendanceSummary,
         diaryDocs,
         homeworkDocs,
+        upcomingHomeworkCount,
     ] = await Promise.all([
         fetchNameMap(COLLECTIONS.CLASSES, classIds),
         fetchNameMap(COLLECTIONS.SECTIONS, sectionIds),
@@ -1162,6 +1164,13 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
                   .limit(5)
                   .toArray()
             : Promise.resolve([]),
+        assignmentTriples.length > 0
+            ? getCollection(COLLECTIONS.HOMEWORK).countDocuments({
+                  teacherId: teacherProfile._id,
+                  $or: assignmentTriples,
+                  dueDate: { $gte: startOfToday },
+              })
+            : Promise.resolve(0),
     ]);
 
     const studentUserIds = uniqueObjectIds(studentDocs.map((s) => s.userId));
@@ -1272,6 +1281,7 @@ const getTeacherDashboard = async (userId: string): Promise<TeacherDashboardData
         todayAttendanceSummary,
         recentDiaryEntries,
         upcomingHomework,
+        upcomingHomeworkCount,
         publishedActivities,
         recentNotices,
         todayTimetable,

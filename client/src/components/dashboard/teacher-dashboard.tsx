@@ -80,7 +80,7 @@ export default function TeacherDashboard({ data }: TeacherDashboardProps) {
                 />
                 <StatCard
                     title="Upcoming Homework"
-                    value={data.upcomingHomework.length}
+                    value={data.upcomingHomeworkCount}
                     icon={<FileText className="h-5 w-5" />}
                 />
             </div>
