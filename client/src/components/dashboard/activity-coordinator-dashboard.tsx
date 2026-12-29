@@ -17,8 +17,26 @@ import {
     RecentNoticesCard,
     SectionCard,
     StatCard,
-    formatDisplayDate,
 } from "./dashboard-shared";
+
+const formatActivityCalendarDate = (value: string): string => {
+    const trimmed = value.trim();
+    const datePrefixMatch = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed);
+    const parsed = datePrefixMatch
+        ? new Date(`${datePrefixMatch[1]}T00:00:00.000Z`)
+        : new Date(trimmed);
+
+    if (Number.isNaN(parsed.getTime())) {
+        return value;
+    }
+
+    return parsed.toLocaleDateString("en-US", {
+        timeZone: "UTC",
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+    });
+};
 
 interface ActivityCoordinatorDashboardProps {
     data: ActivityCoordinatorDashboardData;
@@ -219,7 +237,7 @@ export default function ActivityCoordinatorDashboard({
                                                 )}
                                             </div>
                                             <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                                                {formatDisplayDate(activity.date)}
+                                                {formatActivityCalendarDate(activity.date)}
                                                 {activity.startTime && activity.endTime
                                                     ? ` • ${activity.startTime} – ${activity.endTime}`
                                                     : activity.startTime
@@ -292,7 +310,7 @@ export default function ActivityCoordinatorDashboard({
                                             </span>
                                         </div>
                                         <p className="mt-1 text-xs text-gray-500">
-                                            {formatDisplayDate(activity.date)} •{" "}
+                                            {formatActivityCalendarDate(activity.date)} •{" "}
                                             {activity.location}
                                         </p>
                                     </Link>
