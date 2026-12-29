@@ -2388,7 +2388,7 @@ const getActivityCoordinatorDashboard = async (
         completedStatusCount,
         cancelledActivitiesCount,
         unknownStatusActivitiesCount,
-        ownedActivityIds,
+        participantStatusRows,
         recentDocs,
     ] = await Promise.all([
         activitiesCol.countDocuments(ownerFilter),
@@ -2403,8 +2403,50 @@ const getActivityCoordinatorDashboard = async (
             ...ownerFilter,
             status: { $nin: [...ACTIVITY_STATUSES] },
         }),
+        // Aggregate participation records directly on the database side from
+        // `ownerFilter` via $lookup + inner $group so we never load all owned
+        // activity IDs into Node memory or hit BSON array size limits.
+        // Counts participation records (one per student-activity registration),
+        // excluding cancelled and unknown statuses.
         activitiesCol
-            .find(ownerFilter, { projection: { _id: 1 } })
+            .aggregate<{ _id: string; count: number }>([
+                { $match: ownerFilter },
+                { $project: { _id: 1 } },
+                {
+                    $lookup: {
+                        from: COLLECTIONS.ACTIVITY_PARTICIPANTS,
+                        let: { actId: "$_id" },
+                        pipeline: [
+                            {
+                                $match: {
+                                    $expr: { $eq: ["$activityId", "$$actId"] },
+                                    status: {
+                                        $in: [
+                                            "registered",
+                                            "attended",
+                                            "absent",
+                                        ],
+                                    },
+                                },
+                            },
+                            {
+                                $group: {
+                                    _id: "$status",
+                                    count: { $sum: 1 },
+                                },
+                            },
+                        ],
+                        as: "participantCounts",
+                    },
+                },
+                { $unwind: "$participantCounts" },
+                {
+                    $group: {
+                        _id: "$participantCounts._id",
+                        count: { $sum: "$participantCounts.count" },
+                    },
+                },
+            ])
             .toArray(),
         activitiesCol
             .find(ownerFilter)
@@ -2443,22 +2485,6 @@ const getActivityCoordinatorDashboard = async (
             pastPublishedCount += 1;
         }
     }
-
-    const ownedIds = ownedActivityIds.map((d) => d._id);
-    // Participant counts are participation records (one per
-    // student-activity registration), not unique students.
-    // `registered` counts only records currently registered; attended and
-    // absent are reported separately once attendance is marked. Cancelled
-    // (and unknown-status) records are excluded from all three counts.
-    const participantStatusRows =
-        ownedIds.length > 0
-            ? await participantsCol
-                  .aggregate<{ _id: string; count: number }>([
-                      { $match: { activityId: { $in: ownedIds } } },
-                      { $group: { _id: "$status", count: { $sum: 1 } } },
-                  ])
-                  .toArray()
-            : [];
 
     let registeredParticipantsCount = 0;
     let attendedParticipantsCount = 0;
