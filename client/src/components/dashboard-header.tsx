@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
     Bell,
     GraduationCap,
+    Home,
     LogOut,
     PanelLeft,
     User,
@@ -73,6 +74,15 @@ export default function DashboardHeader() {
             </div>
 
             <div className="flex items-center gap-2.5 sm:gap-3">
+                <Link
+                    href="/"
+                    aria-label="Back to Home Page"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 hover:text-gray-900"
+                >
+                    <Home className="h-4 w-4" />
+                    <span className="hidden sm:inline">Back to Home</span>
+                </Link>
+
                 <div className="relative">
                     <button
                         type="button"

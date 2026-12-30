@@ -4,6 +4,7 @@ import type {
     PaginatedParentsResponse,
     ParentDetailItem,
     ParentFormOptions,
+    ParentMyChildrenResult,
     UpdateParentPayload,
 } from "@/types/parent";
 
@@ -97,4 +98,8 @@ export function updateParentStatus(
             body: JSON.stringify({ isActive }),
         }
     );
+}
+
+export function fetchMyChildren(): Promise<ParentMyChildrenResult> {
+    return requestParentApi<ParentMyChildrenResult>("/my-children");
 }

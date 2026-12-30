@@ -146,3 +146,9 @@ export interface ListParentStudentLinksParams {
     sortBy?: "createdAt" | "parentName" | "studentName";
     sortOrder?: "asc" | "desc";
 }
+
+export interface ParentMyChildrenResult {
+    hasProfile: boolean;
+    isActive: boolean;
+    children: LinkedChildSummary[];
+}

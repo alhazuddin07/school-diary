@@ -9,6 +9,7 @@ import type {
     ParentDetailItem,
     ParentFormOptions,
     ParentItem,
+    ParentMyChildrenResult,
     ParentRelationship,
 } from "./parents.types.js";
 import type {
@@ -111,72 +112,84 @@ const buildParentLookupStages = (): Document[] => [
 ];
 
 const fetchLinkedChildren = async (
-    parentObjectId: ObjectId
+    parentObjectId: ObjectId,
+    activeStudentsOnly: boolean = false
 ): Promise<LinkedChildSummary[]> => {
+    const pipeline: Document[] = [
+        { $match: { parentId: parentObjectId } },
+        {
+            $lookup: {
+                from: COLLECTIONS.STUDENTS,
+                localField: "studentId",
+                foreignField: "_id",
+                as: "studentDoc",
+            },
+        },
+        {
+            $unwind: {
+                path: "$studentDoc",
+                preserveNullAndEmptyArrays: !activeStudentsOnly,
+            },
+        },
+    ];
+
+    if (activeStudentsOnly) {
+        pipeline.push({
+            $match: { "studentDoc.isActive": { $ne: false } },
+        });
+    }
+
+    pipeline.push(
+        {
+            $lookup: {
+                from: COLLECTIONS.USERS,
+                localField: "studentDoc.userId",
+                foreignField: "_id",
+                pipeline: [{ $project: { _id: 1, name: 1 } }],
+                as: "studentUser",
+            },
+        },
+        {
+            $unwind: {
+                path: "$studentUser",
+                preserveNullAndEmptyArrays: true,
+            },
+        },
+        {
+            $lookup: {
+                from: COLLECTIONS.CLASSES,
+                localField: "studentDoc.classId",
+                foreignField: "_id",
+                pipeline: [{ $project: { _id: 1, name: 1 } }],
+                as: "classDoc",
+            },
+        },
+        {
+            $unwind: {
+                path: "$classDoc",
+                preserveNullAndEmptyArrays: true,
+            },
+        },
+        {
+            $lookup: {
+                from: COLLECTIONS.SECTIONS,
+                localField: "studentDoc.sectionId",
+                foreignField: "_id",
+                pipeline: [{ $project: { _id: 1, name: 1 } }],
+                as: "sectionDoc",
+            },
+        },
+        {
+            $unwind: {
+                path: "$sectionDoc",
+                preserveNullAndEmptyArrays: true,
+            },
+        },
+        { $sort: { isPrimary: -1, "studentUser.name": 1 } }
+    );
+
     const docs = await getCollection(COLLECTIONS.PARENT_STUDENTS)
-        .aggregate([
-            { $match: { parentId: parentObjectId } },
-            {
-                $lookup: {
-                    from: COLLECTIONS.STUDENTS,
-                    localField: "studentId",
-                    foreignField: "_id",
-                    as: "studentDoc",
-                },
-            },
-            {
-                $unwind: {
-                    path: "$studentDoc",
-                    preserveNullAndEmptyArrays: true,
-                },
-            },
-            {
-                $lookup: {
-                    from: COLLECTIONS.USERS,
-                    localField: "studentDoc.userId",
-                    foreignField: "_id",
-                    pipeline: [{ $project: { _id: 1, name: 1 } }],
-                    as: "studentUser",
-                },
-            },
-            {
-                $unwind: {
-                    path: "$studentUser",
-                    preserveNullAndEmptyArrays: true,
-                },
-            },
-            {
-                $lookup: {
-                    from: COLLECTIONS.CLASSES,
-                    localField: "studentDoc.classId",
-                    foreignField: "_id",
-                    pipeline: [{ $project: { _id: 1, name: 1 } }],
-                    as: "classDoc",
-                },
-            },
-            {
-                $unwind: {
-                    path: "$classDoc",
-                    preserveNullAndEmptyArrays: true,
-                },
-            },
-            {
-                $lookup: {
-                    from: COLLECTIONS.SECTIONS,
-                    localField: "studentDoc.sectionId",
-                    foreignField: "_id",
-                    pipeline: [{ $project: { _id: 1, name: 1 } }],
-                    as: "sectionDoc",
-                },
-            },
-            {
-                $unwind: {
-                    path: "$sectionDoc",
-                    preserveNullAndEmptyArrays: true,
-                },
-            },
-            { $sort: { isPrimary: -1, "studentUser.name": 1 } },
-        ])
+        .aggregate(pipeline)
         .toArray();
 
     return docs.map((doc) => ({
@@ -438,5 +451,40 @@ export const getParentFormOptions = async (): Promise<ParentFormOptions> => {
                 name: String(u.name ?? ""),
                 email: String(u.email ?? ""),
             })),
+    };
+};
+
+export const getMyChildren = async (
+    userId: string
+): Promise<ParentMyChildrenResult> => {
+    const userObjectId = toObjectId(userId, "user ID");
+
+    const parent = await getCollection(COLLECTIONS.PARENTS).findOne(
+        { userId: userObjectId },
+        { projection: { _id: 1, isActive: 1 } }
+    );
+
+    if (!parent) {
+        return {
+            hasProfile: false,
+            isActive: false,
+            children: [],
+        };
+    }
+
+    if (parent.isActive === false) {
+        return {
+            hasProfile: true,
+            isActive: false,
+            children: [],
+        };
+    }
+
+    const children = await fetchLinkedChildren(parent._id, true);
+
+    return {
+        hasProfile: true,
+        isActive: true,
+        children,
     };
 };

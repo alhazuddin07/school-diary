@@ -162,3 +162,24 @@ export const updateParentStatus = async (
         next(error);
     }
 };
+
+export const getMyChildren = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        if (!req.user) {
+            return next(new AppError("Authentication required.", 401));
+        }
+
+        const data = await parentService.getMyChildren(req.user.id);
+
+        res.status(200).json({
+            success: true,
+            data,
+        });
+    } catch (error) {
+        next(error);
+    }
+};

@@ -5,7 +5,11 @@ import * as parentController from "./parents.controller.js";
 
 const router = Router();
 
-router.use(requireAuth, requireRole("admin"));
+router.use(requireAuth);
+
+router.get("/my-children", requireRole("parent"), parentController.getMyChildren);
+
+router.use(requireRole("admin"));
 
 router.get("/form-options", parentController.getFormOptions);
 router.post("/", parentController.createParent);

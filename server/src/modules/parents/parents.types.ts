@@ -53,3 +53,9 @@ export interface ParentUserOption {
 export interface ParentFormOptions {
     parentUsers: ParentUserOption[];
 }
+
+export interface ParentMyChildrenResult {
+    hasProfile: boolean;
+    isActive: boolean;
+    children: LinkedChildSummary[];
+}

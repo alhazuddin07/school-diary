@@ -8,6 +8,7 @@ import dailyDiariesRouter from "../modules/daily-diaries/daily-diaries.route.js"
 import dashboardRouter from "../modules/dashboard/dashboard.route.js";
 import examsRouter from "../modules/exams/exams.route.js";
 import homeworkRouter from "../modules/homework/homework.route.js";
+import leavesRouter from "../modules/leaves/leaves.route.js";
 import noticesRouter from "../modules/notices/notices.route.js";
 import parentStudentLinksRouter from "../modules/parent-student-links/parent-student-links.route.js";
 import parentsRouter from "../modules/parents/parents.route.js";
@@ -56,6 +57,9 @@ v1Router.use("/daily-diaries", dailyDiariesRouter);
 
 // Homework management
 v1Router.use("/homework", homeworkRouter);
+
+// Leave Applications management
+v1Router.use("/leave-applications", leavesRouter);
 
 // School Events & Activities management
 v1Router.use("/activities", activitiesRouter);
