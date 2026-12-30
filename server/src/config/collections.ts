@@ -22,4 +22,5 @@ export const COLLECTIONS = {
     NOTICES: "notices",
     TIMETABLES: "timetables",
     NOTIFICATIONS: "notifications",
+    SCHOOL_SETTINGS: "schoolSettings",
 } as const;

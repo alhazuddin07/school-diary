@@ -12,7 +12,9 @@ import leavesRouter from "../modules/leaves/leaves.route.js";
 import noticesRouter from "../modules/notices/notices.route.js";
 import parentStudentLinksRouter from "../modules/parent-student-links/parent-student-links.route.js";
 import parentsRouter from "../modules/parents/parents.route.js";
+import reportsRouter from "../modules/reports/reports.route.js";
 import sectionsRouter from "../modules/sections/sections.route.js";
+import settingsRouter from "../modules/settings/settings.route.js";
 import studentsRouter from "../modules/students/students.route.js";
 import studyPlansRouter from "../modules/study-plans/study-plans.route.js";
 import subjectsRouter from "../modules/subjects/subjects.route.js";
@@ -76,6 +78,12 @@ v1Router.use("/timetable", timetableRouter);
 
 // Student Study Planner
 v1Router.use("/study-plans", studyPlansRouter);
+
+// Admin Reports
+v1Router.use("/reports", reportsRouter);
+
+// Admin Settings
+v1Router.use("/settings", settingsRouter);
 
 // Mount versioned routes
 router.use("/v1", v1Router);

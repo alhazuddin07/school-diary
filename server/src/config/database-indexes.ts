@@ -190,6 +190,11 @@ export const createDatabaseIndexes = async (): Promise<void> => {
             { key: { userId: 1, createdAt: -1 } },
         ]);
 
+        // School settings
+        await db.collection(COLLECTIONS.SCHOOL_SETTINGS).createIndexes([
+            { key: { key: 1 }, unique: true },
+        ]);
+
         console.log("MongoDB indexes created successfully.");
     } catch (error) {
         console.error("Failed to create MongoDB indexes:", error);

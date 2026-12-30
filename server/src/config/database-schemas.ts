@@ -516,6 +516,21 @@ const schemas: Record<string, Document> = {
             createdAt: date,
         },
     },
+
+    [COLLECTIONS.SCHOOL_SETTINGS]: {
+        bsonType: "object",
+        required: ["key", "schoolInfo", "academic", "attendance", "system"],
+        properties: {
+            key: string,
+            schoolInfo: { bsonType: "object" },
+            academic: { bsonType: "object" },
+            attendance: { bsonType: "object" },
+            system: { bsonType: "object" },
+            updatedBy: objectId,
+            createdAt: date,
+            updatedAt: date,
+        },
+    },
 };
 
 export const applyDatabaseSchemas = async (): Promise<void> => {
