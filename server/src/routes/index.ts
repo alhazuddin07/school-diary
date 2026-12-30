@@ -14,6 +14,7 @@ import parentStudentLinksRouter from "../modules/parent-student-links/parent-stu
 import parentsRouter from "../modules/parents/parents.route.js";
 import sectionsRouter from "../modules/sections/sections.route.js";
 import studentsRouter from "../modules/students/students.route.js";
+import studyPlansRouter from "../modules/study-plans/study-plans.route.js";
 import subjectsRouter from "../modules/subjects/subjects.route.js";
 import teacherAssignmentsRouter from "../modules/teacher-assignments/teacher-assignments.route.js";
 import teachersRouter from "../modules/teachers/teachers.route.js";
@@ -72,6 +73,9 @@ v1Router.use("/exams", examsRouter);
 
 // Timetable management
 v1Router.use("/timetable", timetableRouter);
+
+// Student Study Planner
+v1Router.use("/study-plans", studyPlansRouter);
 
 // Mount versioned routes
 router.use("/v1", v1Router);

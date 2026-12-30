@@ -134,6 +134,8 @@ export const createDatabaseIndexes = async (): Promise<void> => {
         // Study plans
         await db.collection(COLLECTIONS.STUDY_PLANS).createIndexes([
             { key: { studentId: 1, date: 1 } },
+            { key: { studentId: 1, status: 1, date: 1 } },
+            { key: { studentId: 1, subjectId: 1, date: 1 } },
         ]);
 
         // Exams and results
