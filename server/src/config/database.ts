@@ -6,24 +6,32 @@ import { COLLECTIONS } from "./collections.js";
 const client = new MongoClient(env.MONGODB_URI);
 
 let database: Db | null = null;
+let connectionPromise: Promise<Db> | null = null;
 
 export const connectDatabase = async (): Promise<Db> => {
     if (database) {
         return database;
     }
 
-    try {
-        await client.connect();
+    if (!connectionPromise) {
+        connectionPromise = (async () => {
+            try {
+                await client.connect();
 
-        database = client.db(env.DB_NAME);
+                database = client.db(env.DB_NAME);
 
-        console.log(`MongoDB connected successfully: ${env.DB_NAME}`);
+                console.log(`MongoDB connected successfully: ${env.DB_NAME}`);
 
-        return database;
-    } catch (error) {
-        console.error("MongoDB connection failed:", error);
-        throw error;
+                return database;
+            } catch (error) {
+                connectionPromise = null;
+                console.error("MongoDB connection failed:", error);
+                throw error;
+            }
+        })();
     }
+
+    return connectionPromise;
 };
 
 export const getDatabase = (): Db => {

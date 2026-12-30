@@ -4,7 +4,7 @@ import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { getDatabase } from "../../config/database.js";
 import { env } from "../../config/env.js";
 
-export const getAuth = () => {
+const createAuth = () => {
     const db = getDatabase();
     const isProductionHttps =
         env.NODE_ENV === "production" &&
@@ -64,4 +64,15 @@ export const getAuth = () => {
             modelName: "verifications",
         },
     });
+};
+
+let cachedAuth: ReturnType<typeof createAuth> | null = null;
+
+export const getAuth = () => {
+    if (cachedAuth) {
+        return cachedAuth;
+    }
+
+    cachedAuth = createAuth();
+    return cachedAuth;
 };

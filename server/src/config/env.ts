@@ -21,6 +21,26 @@ const envSchema = z.object({
     MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
 
     DB_NAME: z.string().min(1, "DB_NAME is required"),
+}).superRefine((data, ctx) => {
+    if (data.NODE_ENV === "production") {
+        if (!data.BETTER_AUTH_URL) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["BETTER_AUTH_URL"],
+                message:
+                    "BETTER_AUTH_URL is required in production (set your permanent backend URL).",
+            });
+        }
+
+        if (!data.BETTER_AUTH_SECRET) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["BETTER_AUTH_SECRET"],
+                message:
+                    "BETTER_AUTH_SECRET is required in production and must be at least 32 characters.",
+            });
+        }
+    }
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
