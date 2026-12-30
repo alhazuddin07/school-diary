@@ -2,21 +2,20 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-
-import { authClient } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
+
+import { toast } from "@/components/ui/toast";
+import { authClient } from "@/lib/auth-client";
 
 export default function SignInPage() {
     const router = useRouter();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [error, setError] = useState("");
     const [isLoading, setIsLoading] = useState(false);
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        setError("");
 
         try {
             setIsLoading(true);
@@ -27,14 +26,25 @@ export default function SignInPage() {
             });
 
             if (signInError) {
-                setError(signInError.message || "Invalid email or password.");
+                toast.add({
+                    title: "Sign in failed",
+                    description:
+                        signInError.message || "Invalid email or password.",
+                });
                 return;
             }
 
+            toast.add({
+                title: "Signed in",
+                description: "Welcome back to School Diary.",
+            });
             router.push("/");
             router.refresh();
         } catch {
-            setError("Something went wrong. Please try again.");
+            toast.add({
+                title: "Sign in failed",
+                description: "Something went wrong. Please try again.",
+            });
         } finally {
             setIsLoading(false);
         }
@@ -51,12 +61,6 @@ export default function SignInPage() {
                         Sign in to your School Diary account
                     </p>
                 </div>
-
-                {error && (
-                    <div className="mb-5 rounded-lg bg-red-50 p-3 text-sm text-red-600">
-                        {error}
-                    </div>
-                )}
 
                 <form onSubmit={handleSubmit} className="space-y-5">
                     <div>

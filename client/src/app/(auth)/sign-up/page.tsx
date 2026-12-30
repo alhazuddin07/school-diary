@@ -3,8 +3,10 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { authClient } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
+
+import { toast } from "@/components/ui/toast";
+import { authClient } from "@/lib/auth-client";
 
 
 export default function SignUpPage() {
@@ -15,14 +17,12 @@ export default function SignUpPage() {
     const [confirmPassword, setConfirmPassword] = useState("");
 
     const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
     const [isLoading, setIsLoading] = useState(false);
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
         setError("");
-        setSuccess("");
 
         if (password !== confirmPassword) {
             setError("Passwords do not match.");
@@ -44,11 +44,17 @@ export default function SignUpPage() {
             });
 
             if (signUpError) {
-                setError(signUpError.message || "Signup failed.");
+                toast.add({
+                    title: "Sign up failed",
+                    description: signUpError.message || "Unable to create account.",
+                });
                 return;
             }
 
-            setSuccess("Your account has been created successfully!");
+            toast.add({
+                title: "Account created",
+                description: "Your School Diary account was created successfully.",
+            });
             router.push('/')
             router.refresh();
 
@@ -58,7 +64,10 @@ export default function SignUpPage() {
             setConfirmPassword("");
 
         } catch {
-            setError("Something went wrong. Please try again.");
+            toast.add({
+                title: "Sign up failed",
+                description: "Something went wrong. Please try again.",
+            });
         } finally {
             setIsLoading(false);
         }
@@ -81,12 +90,6 @@ export default function SignUpPage() {
                 {error && (
                     <div className="mb-5 rounded-lg bg-red-50 p-3 text-sm text-red-600">
                         {error}
-                    </div>
-                )}
-
-                {success && (
-                    <div className="mb-5 rounded-lg bg-green-50 p-3 text-sm text-green-700">
-                        {success}
                     </div>
                 )}
 

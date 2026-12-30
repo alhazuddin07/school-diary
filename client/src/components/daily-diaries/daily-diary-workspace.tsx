@@ -15,6 +15,7 @@ import {
 
 import DiaryDeleteDialog from "@/components/daily-diaries/diary-delete-dialog";
 import DiaryFormModal from "@/components/daily-diaries/diary-form-modal";
+import { toast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
 import {
     fetchDailyDiaries,
@@ -68,7 +69,6 @@ export default function DailyDiaryWorkspace() {
 
     const [isLoading, setIsLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [formMode, setFormMode] = useState<"create" | "edit">("create");
@@ -180,7 +180,10 @@ export default function DailyDiaryWorkspace() {
     };
 
     const handleMutationSuccess = (message: string) => {
-        setSuccessMessage(message);
+        toast.add({
+            title: "Daily diary updated",
+            description: message,
+        });
         setIsLoading(true);
         setRefreshKey((k) => k + 1);
     };
@@ -210,19 +213,6 @@ export default function DailyDiaryWorkspace() {
                     </button>
                 )}
             </div>
-
-            {successMessage && (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    <span>{successMessage}</span>
-                    <button
-                        type="button"
-                        onClick={() => setSuccessMessage(null)}
-                        className="text-xs font-medium text-emerald-700 hover:underline"
-                    >
-                        Dismiss
-                    </button>
-                </div>
-            )}
 
             {errorMessage && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

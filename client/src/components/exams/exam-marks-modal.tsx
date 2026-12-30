@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
 
+import { toast } from "@/components/ui/toast";
 import {
     createExamResult,
     fetchExamMarksSheet,
@@ -30,7 +31,6 @@ export default function ExamMarksModal({
     const [isLoading, setIsLoading] = useState(true);
     const [savingStudentId, setSavingStudentId] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [feedback, setFeedback] = useState<string | null>(null);
 
     useEffect(() => {
         if (!exam) return;
@@ -76,7 +76,6 @@ export default function ExamMarksModal({
     const handleSave = async (studentId: string, studentName: string) => {
         if (!sheet || !selectedSubjectId) return;
         setError(null);
-        setFeedback(null);
 
         const existing = existingForSubject.get(studentId);
         const rawMarks =
@@ -128,14 +127,17 @@ export default function ExamMarksModal({
                 );
                 return { ...prev, results: [...filtered, saved] };
             });
-            setFeedback(
-                `Saved ${saved.marksObtained}/${saved.totalMarks} (${saved.grade}) for ${studentName}.`
-            );
+            toast.add({
+                title: "Marks saved",
+                description: `Saved ${saved.marksObtained}/${saved.totalMarks} (${saved.grade}) for ${studentName}.`,
+            });
             onUpdated();
         } catch (err) {
-            setError(
-                err instanceof Error ? err.message : "Failed to save marks."
-            );
+            toast.add({
+                title: "Failed to save marks",
+                description:
+                    err instanceof Error ? err.message : "Failed to save marks.",
+            });
         } finally {
             setSavingStudentId(null);
         }
@@ -168,12 +170,6 @@ export default function ExamMarksModal({
                 {error && (
                     <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
                         {error}
-                    </div>
-                )}
-
-                {feedback && (
-                    <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-                        {feedback}
                     </div>
                 )}
 

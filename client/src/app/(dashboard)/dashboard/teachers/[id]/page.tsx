@@ -8,6 +8,7 @@ import { ArrowLeft, BookOpen, Pencil, Plus, Power } from "lucide-react";
 import AssignmentFormModal from "@/components/teacher-assignments/assignment-form-modal";
 import TeacherFormModal from "@/components/teachers/teacher-form-modal";
 import TeacherStatusDialog from "@/components/teachers/teacher-status-dialog";
+import { toast } from "@/components/ui/toast";
 import { fetchAssignmentFormOptions } from "@/lib/teacher-assignments-api";
 import {
     fetchTeacherById,
@@ -48,7 +49,6 @@ export default function TeacherDetailPage() {
 
     const [isLoading, setIsLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [refreshKey, setRefreshKey] = useState(0);
 
     const [isEditOpen, setIsEditOpen] = useState(false);
@@ -94,7 +94,10 @@ export default function TeacherDetailPage() {
     }, [teacherId, refreshKey]);
 
     const handleSuccess = (message: string) => {
-        setSuccessMessage(message);
+        toast.add({
+            title: "Teacher updated",
+            description: message,
+        });
         setIsLoading(true);
         setRefreshKey((k) => k + 1);
     };
@@ -192,12 +195,6 @@ export default function TeacherDetailPage() {
                     </button>
                 </div>
             </div>
-
-            {successMessage && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    {successMessage}
-                </div>
-            )}
 
             <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                 <h3 className="text-base font-semibold text-gray-900">

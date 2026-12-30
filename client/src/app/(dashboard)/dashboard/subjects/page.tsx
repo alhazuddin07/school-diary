@@ -17,6 +17,7 @@ import SubjectDeleteDialog from "@/components/subjects/subject-delete-dialog";
 import SubjectDetailsModal from "@/components/subjects/subject-details-modal";
 import SubjectFormModal from "@/components/subjects/subject-form-modal";
 import SubjectStatusDialog from "@/components/subjects/subject-status-dialog";
+import { toast } from "@/components/ui/toast";
 import { fetchClasses } from "@/lib/classes-api";
 import { fetchSubjects } from "@/lib/subjects-api";
 import type { ClassItem } from "@/types/academic";
@@ -47,7 +48,6 @@ export default function SubjectsPage() {
 
     const [isLoading, setIsLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [formMode, setFormMode] = useState<"create" | "edit">("create");
@@ -146,7 +146,10 @@ export default function SubjectsPage() {
     };
 
     const handleMutationSuccess = (message: string) => {
-        setSuccessMessage(message);
+        toast.add({
+            title: "Subject updated",
+            description: message,
+        });
         setIsLoading(true);
         setRefreshKey((k) => k + 1);
     };
@@ -172,19 +175,6 @@ export default function SubjectsPage() {
                     Add Subject
                 </button>
             </div>
-
-            {successMessage && (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    <span>{successMessage}</span>
-                    <button
-                        type="button"
-                        onClick={() => setSuccessMessage(null)}
-                        className="text-xs font-medium text-emerald-700 hover:underline"
-                    >
-                        Dismiss
-                    </button>
-                </div>
-            )}
 
             {errorMessage && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

@@ -13,6 +13,7 @@ import {
 
 import AssignmentDeleteDialog from "@/components/teacher-assignments/assignment-delete-dialog";
 import AssignmentFormModal from "@/components/teacher-assignments/assignment-form-modal";
+import { toast } from "@/components/ui/toast";
 import {
     fetchAssignmentFormOptions,
     fetchTeacherAssignments,
@@ -56,7 +57,6 @@ export default function TeacherAssignmentsPage() {
 
     const [isLoading, setIsLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [formMode, setFormMode] = useState<"create" | "edit">("create");
@@ -171,7 +171,10 @@ export default function TeacherAssignmentsPage() {
     };
 
     const handleMutationSuccess = (message: string) => {
-        setSuccessMessage(message);
+        toast.add({
+            title: "Teacher assignment updated",
+            description: message,
+        });
         setIsLoading(true);
         setRefreshKey((k) => k + 1);
     };
@@ -197,19 +200,6 @@ export default function TeacherAssignmentsPage() {
                     Assign Teacher
                 </button>
             </div>
-
-            {successMessage && (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    <span>{successMessage}</span>
-                    <button
-                        type="button"
-                        onClick={() => setSuccessMessage(null)}
-                        className="text-xs font-medium text-emerald-700 hover:underline"
-                    >
-                        Dismiss
-                    </button>
-                </div>
-            )}
 
             {errorMessage && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

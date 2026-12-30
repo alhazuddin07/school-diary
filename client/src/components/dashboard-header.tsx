@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { useSidebar } from "@/components/sidebar-context";
+import { toast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
 import { ROLE_LABELS, isUserRole } from "@/types/dashboard";
 
@@ -28,10 +29,18 @@ export default function DashboardHeader() {
         const { error } = await authClient.signOut();
 
         if (error) {
-            console.error("Logout failed:", error);
+            toast.add({
+                title: "Sign out failed",
+                description:
+                    error.message || "Unable to sign out. Please try again.",
+            });
             return;
         }
 
+        toast.add({
+            title: "Signed out",
+            description: "You have been signed out successfully.",
+        });
         setIsNotificationsOpen(false);
         router.push("/sign-in");
         router.refresh();

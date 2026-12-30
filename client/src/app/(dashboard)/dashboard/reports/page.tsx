@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/components/ui/toast";
 import {
     exportAcademicReportPng,
     exportAttendanceReportPng,
@@ -219,34 +220,66 @@ export default function AdminReportsPage() {
     }, [stuData]);
 
     const handleDownloadPng = () => {
-        if (activeTab === "attendance") {
-            if (!attData) return;
-            const cls = options.classes.find((c) => c.id === attClassId);
-            const sec = options.sections.find((s) => s.id === attSectionId);
-            exportAttendanceReportPng(attData, {
-                startDate: attStartDate || undefined,
-                endDate: attEndDate || undefined,
-                classLabel: cls ? `${cls.name} (${cls.academicYear})` : undefined,
-                sectionLabel: sec?.name,
-            });
-            return;
-        }
+        try {
+            if (activeTab === "attendance") {
+                if (!attData) return;
+                const cls = options.classes.find((c) => c.id === attClassId);
+                const sec = options.sections.find((s) => s.id === attSectionId);
+                exportAttendanceReportPng(attData, {
+                    startDate: attStartDate || undefined,
+                    endDate: attEndDate || undefined,
+                    classLabel: cls
+                        ? `${cls.name} (${cls.academicYear})`
+                        : undefined,
+                    sectionLabel: sec?.name,
+                });
+                toast.add({
+                    title: "Report exported",
+                    description: "Attendance report PNG downloaded successfully.",
+                });
+                return;
+            }
 
-        if (activeTab === "academic") {
-            if (!acadData) return;
-            const ex = options.exams.find((e) => e.id === acadExamId);
-            const cls = options.classes.find((c) => c.id === acadClassId);
-            const sec = options.sections.find((s) => s.id === acadSectionId);
-            exportAcademicReportPng(acadData, {
-                examLabel: ex ? `${ex.name} (${ex.academicYear})` : undefined,
-                classLabel: cls ? `${cls.name} (${cls.academicYear})` : undefined,
-                sectionLabel: sec?.name,
-            });
-            return;
-        }
+            if (activeTab === "academic") {
+                if (!acadData) return;
+                const ex = options.exams.find((e) => e.id === acadExamId);
+                const cls = options.classes.find((c) => c.id === acadClassId);
+                const sec = options.sections.find(
+                    (s) => s.id === acadSectionId
+                );
+                exportAcademicReportPng(acadData, {
+                    examLabel: ex
+                        ? `${ex.name} (${ex.academicYear})`
+                        : undefined,
+                    classLabel: cls
+                        ? `${cls.name} (${cls.academicYear})`
+                        : undefined,
+                    sectionLabel: sec?.name,
+                });
+                toast.add({
+                    title: "Report exported",
+                    description:
+                        "Academic performance report PNG downloaded successfully.",
+                });
+                return;
+            }
 
-        if (activeTab === "students" && stuData) {
-            exportStudentOverviewReportPng(stuData);
+            if (activeTab === "students" && stuData) {
+                exportStudentOverviewReportPng(stuData);
+                toast.add({
+                    title: "Report exported",
+                    description:
+                        "Student overview report PNG downloaded successfully.",
+                });
+            }
+        } catch (err) {
+            toast.add({
+                title: "Export failed",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Unable to export report PNG.",
+            });
         }
     };
 

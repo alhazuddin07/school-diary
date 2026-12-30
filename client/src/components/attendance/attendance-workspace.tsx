@@ -22,6 +22,7 @@ import {
     updateAttendanceRecord,
 } from "@/lib/attendance-api";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/components/ui/toast";
 import type {
     AttendanceFormOptions,
     AttendancePaginationMeta,
@@ -98,7 +99,6 @@ export default function AttendanceWorkspace() {
 
     const [options, setOptions] = useState<AttendanceFormOptions>(EMPTY_OPTIONS);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
     // Mark Attendance state
     const [sheetClassId, setSheetClassId] = useState("");
@@ -378,13 +378,15 @@ export default function AttendanceWorkspace() {
         }
 
         if (toCreate.length === 0 && toUpdate.length === 0) {
-            setSuccessMessage("No attendance changes to save.");
+            toast.add({
+                title: "No changes to save",
+                description: "No attendance changes were detected.",
+            });
             return;
         }
 
         try {
             setIsSavingSheet(true);
-            setErrorMessage(null);
 
             if (toCreate.length > 0) {
                 await submitBulkAttendance({
@@ -408,19 +410,22 @@ export default function AttendanceWorkspace() {
                 );
             }
 
-            setSuccessMessage(
-                `Attendance saved (${toCreate.length} created, ${toUpdate.length} updated).`
-            );
+            toast.add({
+                title: "Attendance saved",
+                description: `Saved attendance (${toCreate.length} created, ${toUpdate.length} updated).`,
+            });
             setIsLoadingSheet(true);
             setSheetRefreshKey((k) => k + 1);
             setIsLoadingHistory(true);
             setHistoryRefreshKey((k) => k + 1);
         } catch (error) {
-            setErrorMessage(
-                error instanceof Error
-                    ? error.message
-                    : "Failed to save attendance."
-            );
+            toast.add({
+                title: "Failed to save attendance",
+                description:
+                    error instanceof Error
+                        ? error.message
+                        : "Unable to save attendance records.",
+            });
         } finally {
             setIsSavingSheet(false);
         }
@@ -438,13 +443,15 @@ export default function AttendanceWorkspace() {
 
         try {
             setIsUpdatingRecord(true);
-            setErrorMessage(null);
             await updateAttendanceRecord(editingRecord.id, {
                 status: editStatus,
                 ...(editRemarks.trim() ? { remarks: editRemarks.trim() } : {}),
             });
             setEditingRecord(null);
-            setSuccessMessage("Attendance record updated successfully.");
+            toast.add({
+                title: "Attendance updated",
+                description: "Attendance record updated successfully.",
+            });
             setIsLoadingHistory(true);
             setHistoryRefreshKey((k) => k + 1);
             if (sheetClassId && sheetSectionId) {
@@ -452,11 +459,13 @@ export default function AttendanceWorkspace() {
                 setSheetRefreshKey((k) => k + 1);
             }
         } catch (error) {
-            setErrorMessage(
-                error instanceof Error
-                    ? error.message
-                    : "Failed to update attendance record."
-            );
+            toast.add({
+                title: "Update failed",
+                description:
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to update attendance record.",
+            });
         } finally {
             setIsUpdatingRecord(false);
         }
@@ -519,19 +528,6 @@ export default function AttendanceWorkspace() {
                     </div>
                 )}
             </div>
-
-            {successMessage && (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    <span>{successMessage}</span>
-                    <button
-                        type="button"
-                        onClick={() => setSuccessMessage(null)}
-                        className="text-xs font-medium text-emerald-700 hover:underline"
-                    >
-                        Dismiss
-                    </button>
-                </div>
-            )}
 
             {errorMessage && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

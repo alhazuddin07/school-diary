@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/components/ui/toast";
 import {
     createStudyPlan,
     deleteStudyPlan,
@@ -77,7 +78,6 @@ export default function StudyPlannerPage() {
     });
     const [isLoading, setIsLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
     // Filters
     const [dateFilter, setDateFilter] = useState("");
@@ -107,7 +107,6 @@ export default function StudyPlannerPage() {
         null
     );
     const [isDeleting, setIsDeleting] = useState(false);
-    const [deleteError, setDeleteError] = useState<string | null>(null);
 
     useEffect(() => {
         if (isPending || role !== "student") {
@@ -249,7 +248,10 @@ export default function StudyPlannerPage() {
                     priority,
                     description: description.trim(),
                 });
-                setSuccessMessage("Study plan updated successfully.");
+                toast.add({
+                    title: "Study plan updated",
+                    description: "Your study plan was updated successfully.",
+                });
             } else {
                 await createStudyPlan({
                     title: title.trim(),
@@ -260,18 +262,25 @@ export default function StudyPlannerPage() {
                     priority,
                     description: description.trim() || undefined,
                 });
-                setSuccessMessage("Study plan created successfully.");
+                toast.add({
+                    title: "Study plan created",
+                    description: "Your study plan was created successfully.",
+                });
             }
 
             setIsModalOpen(false);
             setIsLoading(true);
             setRefreshKey((k) => k + 1);
         } catch (err) {
-            setFormError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to save study plan."
-            );
+            toast.add({
+                title: editingPlan
+                    ? "Failed to update study plan"
+                    : "Failed to create study plan",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Unable to save study plan.",
+            });
         } finally {
             setIsSaving(false);
         }
@@ -282,17 +291,24 @@ export default function StudyPlannerPage() {
             plan.status === "completed" ? "pending" : "completed";
         try {
             setTogglingId(plan.id);
-            setSuccessMessage(null);
             await updateStudyPlanStatus(plan.id, nextStatus);
-            setSuccessMessage(`Marked "${plan.title}" as ${nextStatus}.`);
+            toast.add({
+                title:
+                    nextStatus === "completed"
+                        ? "Study plan completed"
+                        : "Study plan marked pending",
+                description: `"${plan.title}" is now ${nextStatus}.`,
+            });
             setIsLoading(true);
             setRefreshKey((k) => k + 1);
         } catch (err) {
-            setErrorMessage(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to update study plan status."
-            );
+            toast.add({
+                title: "Status update failed",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to update study plan status.",
+            });
         } finally {
             setTogglingId(null);
         }
@@ -302,20 +318,23 @@ export default function StudyPlannerPage() {
         if (!deleteTarget) return;
         try {
             setIsDeleting(true);
-            setDeleteError(null);
+            const targetTitle = deleteTarget.title;
             await deleteStudyPlan(deleteTarget.id);
-            setSuccessMessage(
-                `Deleted study plan "${deleteTarget.title}".`
-            );
+            toast.add({
+                title: "Study plan deleted",
+                description: `"${targetTitle}" was deleted successfully.`,
+            });
             setDeleteTarget(null);
             setIsLoading(true);
             setRefreshKey((k) => k + 1);
         } catch (err) {
-            setDeleteError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to delete study plan."
-            );
+            toast.add({
+                title: "Delete failed",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to delete study plan.",
+            });
         } finally {
             setIsDeleting(false);
         }
@@ -359,19 +378,6 @@ export default function StudyPlannerPage() {
                     Add Study Plan
                 </button>
             </div>
-
-            {successMessage && (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    <span>{successMessage}</span>
-                    <button
-                        type="button"
-                        onClick={() => setSuccessMessage(null)}
-                        className="text-xs font-medium text-emerald-700 hover:underline"
-                    >
-                        Dismiss
-                    </button>
-                </div>
-            )}
 
             {!hasProfile && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
@@ -654,7 +660,6 @@ export default function StudyPlannerPage() {
                                                 <button
                                                     type="button"
                                                     onClick={() => {
-                                                        setDeleteError(null);
                                                         setDeleteTarget(plan);
                                                     }}
                                                     className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
@@ -940,15 +945,6 @@ export default function StudyPlannerPage() {
                             </span>
                             ?
                         </p>
-
-                        {deleteError && (
-                            <div
-                                role="alert"
-                                className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-                            >
-                                {deleteError}
-                            </div>
-                        )}
 
                         <div className="mt-6 flex justify-end gap-3">
                             <button

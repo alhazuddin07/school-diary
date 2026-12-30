@@ -8,6 +8,7 @@ import { ArrowLeft, Link2, Pencil, Plus, Power, Users } from "lucide-react";
 import LinkFormModal from "@/components/parent-student-links/link-form-modal";
 import ParentFormModal from "@/components/parents/parent-form-modal";
 import ParentStatusDialog from "@/components/parents/parent-status-dialog";
+import { toast } from "@/components/ui/toast";
 import { fetchParentStudentLinkFormOptions } from "@/lib/parent-student-links-api";
 import { fetchParentById, fetchParentFormOptions } from "@/lib/parents-api";
 import type {
@@ -32,7 +33,6 @@ export default function ParentDetailPage() {
 
     const [isLoading, setIsLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [refreshKey, setRefreshKey] = useState(0);
 
     const [isEditOpen, setIsEditOpen] = useState(false);
@@ -78,7 +78,10 @@ export default function ParentDetailPage() {
     }, [parentId, refreshKey]);
 
     const handleSuccess = (message: string) => {
-        setSuccessMessage(message);
+        toast.add({
+            title: "Parent updated",
+            description: message,
+        });
         setIsLoading(true);
         setRefreshKey((k) => k + 1);
     };
@@ -167,12 +170,6 @@ export default function ParentDetailPage() {
                     </button>
                 </div>
             </div>
-
-            {successMessage && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    {successMessage}
-                </div>
-            )}
 
             <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                 <h3 className="text-base font-semibold text-gray-900">

@@ -12,6 +12,7 @@ import {
     Trash2,
 } from "lucide-react";
 
+import { toast } from "@/components/ui/toast";
 import {
     deleteExam,
     fetchExamFormOptions,
@@ -53,7 +54,6 @@ export default function ExamsWorkspace({ userRole }: ExamsWorkspaceProps) {
     });
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [feedback, setFeedback] = useState<string | null>(null);
 
     const [search, setSearch] = useState("");
     const [examType, setExamType] =
@@ -118,7 +118,10 @@ export default function ExamsWorkspace({ userRole }: ExamsWorkspaceProps) {
     }, [canEnterMarks]);
 
     const handleSuccess = (message: string) => {
-        setFeedback(message);
+        toast.add({
+            title: "Exam updated",
+            description: message,
+        });
         setIsLoading(true);
         setRefreshTick((t) => t + 1);
     };
@@ -128,9 +131,11 @@ export default function ExamsWorkspace({ userRole }: ExamsWorkspaceProps) {
             await publishExam(exam.id);
             handleSuccess(`Published results for "${exam.title}".`);
         } catch (err) {
-            setError(
-                err instanceof Error ? err.message : "Failed to publish exam."
-            );
+            toast.add({
+                title: "Publish failed",
+                description:
+                    err instanceof Error ? err.message : "Failed to publish exam.",
+            });
         }
     };
 
@@ -139,9 +144,11 @@ export default function ExamsWorkspace({ userRole }: ExamsWorkspaceProps) {
             await deleteExam(exam.id);
             handleSuccess(`Deleted "${exam.title}".`);
         } catch (err) {
-            setError(
-                err instanceof Error ? err.message : "Failed to delete exam."
-            );
+            toast.add({
+                title: "Delete failed",
+                description:
+                    err instanceof Error ? err.message : "Failed to delete exam.",
+            });
         }
     };
 
@@ -176,19 +183,6 @@ export default function ExamsWorkspace({ userRole }: ExamsWorkspaceProps) {
                     </button>
                 )}
             </div>
-
-            {feedback && (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    <span>{feedback}</span>
-                    <button
-                        type="button"
-                        onClick={() => setFeedback(null)}
-                        className="text-xs font-semibold underline"
-                    >
-                        Dismiss
-                    </button>
-                </div>
-            )}
 
             {error && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

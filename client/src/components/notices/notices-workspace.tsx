@@ -13,6 +13,7 @@ import {
     Trash2,
 } from "lucide-react";
 
+import { toast } from "@/components/ui/toast";
 import {
     archiveNotice,
     fetchNoticeFormOptions,
@@ -52,7 +53,6 @@ export default function NoticesWorkspace({ userRole }: NoticesWorkspaceProps) {
     const [classes, setClasses] = useState<NoticeClassSummary[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [feedback, setFeedback] = useState<string | null>(null);
 
     const [search, setSearch] = useState("");
     const [category, setCategory] =
@@ -131,7 +131,10 @@ export default function NoticesWorkspace({ userRole }: NoticesWorkspaceProps) {
     }, [canManage]);
 
     const handleSuccess = (message: string) => {
-        setFeedback(message);
+        toast.add({
+            title: "Notice updated",
+            description: message,
+        });
         setIsLoading(true);
         setRefreshTick((t) => t + 1);
     };
@@ -141,9 +144,13 @@ export default function NoticesWorkspace({ userRole }: NoticesWorkspaceProps) {
             await publishNotice(item.id);
             handleSuccess(`Published "${item.title}".`);
         } catch (err) {
-            setError(
-                err instanceof Error ? err.message : "Failed to publish notice."
-            );
+            toast.add({
+                title: "Publish failed",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to publish notice.",
+            });
         }
     };
 
@@ -152,9 +159,13 @@ export default function NoticesWorkspace({ userRole }: NoticesWorkspaceProps) {
             await archiveNotice(item.id);
             handleSuccess(`Archived "${item.title}".`);
         } catch (err) {
-            setError(
-                err instanceof Error ? err.message : "Failed to archive notice."
-            );
+            toast.add({
+                title: "Archive failed",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to archive notice.",
+            });
         }
     };
 
@@ -187,19 +198,6 @@ export default function NoticesWorkspace({ userRole }: NoticesWorkspaceProps) {
                     </button>
                 )}
             </div>
-
-            {feedback && (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    <span>{feedback}</span>
-                    <button
-                        type="button"
-                        onClick={() => setFeedback(null)}
-                        className="text-xs font-semibold underline"
-                    >
-                        Dismiss
-                    </button>
-                </div>
-            )}
 
             {error && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

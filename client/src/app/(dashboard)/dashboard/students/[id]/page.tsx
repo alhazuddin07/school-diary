@@ -7,6 +7,7 @@ import { ArrowLeft, Pencil, Power } from "lucide-react";
 
 import StudentFormModal from "@/components/students/student-form-modal";
 import StudentStatusDialog from "@/components/students/student-status-dialog";
+import { toast } from "@/components/ui/toast";
 import {
     fetchStudentById,
     fetchStudentFormOptions,
@@ -36,7 +37,6 @@ export default function StudentDetailPage() {
     });
     const [isLoading, setIsLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [isStatusOpen, setIsStatusOpen] = useState(false);
@@ -80,7 +80,10 @@ export default function StudentDetailPage() {
     }, [studentId, refreshKey]);
 
     const handleSuccess = (message: string) => {
-        setSuccessMessage(message);
+        toast.add({
+            title: "Student updated",
+            description: message,
+        });
         setIsLoading(true);
         setRefreshKey((k) => k + 1);
     };
@@ -176,12 +179,6 @@ export default function StudentDetailPage() {
                     </button>
                 </div>
             </div>
-
-            {successMessage && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    {successMessage}
-                </div>
-            )}
 
             <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                 <h3 className="text-base font-semibold text-gray-900">

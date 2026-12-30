@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/components/ui/toast";
 import {
     fetchSchoolSettings,
     updateSchoolSettings,
@@ -68,8 +69,7 @@ export default function AdminSettingsPage() {
     const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
 
     const [isSaving, setIsSaving] = useState(false);
-    const [saveError, setSaveError] = useState<string | null>(null);
-    const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+    const [validationError, setValidationError] = useState<string | null>(null);
 
     useEffect(() => {
         if (isPending || role !== "admin") {
@@ -110,25 +110,26 @@ export default function AdminSettingsPage() {
 
     const handleSubmit = async (e: FormEvent) => {
         e.preventDefault();
-        setSaveError(null);
-        setSaveSuccess(null);
+        setValidationError(null);
 
         if (!schoolInfo.schoolName.trim() || !schoolInfo.address.trim()) {
-            setSaveError("School name and address are required.");
+            setValidationError("School name and address are required.");
             return;
         }
         if (
             academic.defaultPassPercentage < 1 ||
             academic.defaultPassPercentage > 100
         ) {
-            setSaveError("Default pass percentage must be between 1 and 100.");
+            setValidationError(
+                "Default pass percentage must be between 1 and 100."
+            );
             return;
         }
         if (
             attendance.lateThresholdMinutes < 0 ||
             attendance.lateThresholdMinutes > 180
         ) {
-            setSaveError(
+            setValidationError(
                 "Late threshold minutes must be between 0 and 180."
             );
             return;
@@ -171,13 +172,18 @@ export default function AdminSettingsPage() {
             setAttendance(updated.attendance);
             setSystem(updated.system);
             setLastUpdatedAt(updated.updatedAt);
-            setSaveSuccess("School settings saved successfully.");
+            toast.add({
+                title: "Settings saved",
+                description: "School settings updated successfully.",
+            });
         } catch (err) {
-            setSaveError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to save school settings."
-            );
+            toast.add({
+                title: "Failed to save settings",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Unable to save school settings. Please try again.",
+            });
         } finally {
             setIsSaving(false);
         }
@@ -256,25 +262,12 @@ export default function AdminSettingsPage() {
                 </button>
             </div>
 
-            {saveSuccess && (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    <span>{saveSuccess}</span>
-                    <button
-                        type="button"
-                        onClick={() => setSaveSuccess(null)}
-                        className="text-xs font-medium text-emerald-700 hover:underline"
-                    >
-                        Dismiss
-                    </button>
-                </div>
-            )}
-
-            {saveError && (
+            {validationError && (
                 <div
                     role="alert"
                     className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
                 >
-                    {saveError}
+                    {validationError}
                 </div>
             )}
 

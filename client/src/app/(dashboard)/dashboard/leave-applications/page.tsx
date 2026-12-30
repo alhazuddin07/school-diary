@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/components/ui/toast";
 import {
     createLeaveApplication,
     fetchLeaveApplications,
@@ -85,7 +86,6 @@ export default function LeaveApplicationsPage() {
     const [description, setDescription] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
     // Review state (Teacher / Admin)
     const [reviewingId, setReviewingId] = useState<string | null>(null);
@@ -178,7 +178,6 @@ export default function LeaveApplicationsPage() {
     const handleSubmit = async (e: FormEvent) => {
         e.preventDefault();
         setFormError(null);
-        setSuccessMessage(null);
 
         if (role === "parent" && !selectedStudentId) {
             setFormError("Please select a child.");
@@ -207,7 +206,10 @@ export default function LeaveApplicationsPage() {
                 description: description.trim() || undefined,
             });
 
-            setSuccessMessage("Leave application submitted successfully.");
+            toast.add({
+                title: "Leave application submitted",
+                description: "Your leave request has been submitted for review.",
+            });
             setStartDate("");
             setEndDate("");
             setReason("");
@@ -216,11 +218,13 @@ export default function LeaveApplicationsPage() {
             setPage(1);
             setRefreshKey((k) => k + 1);
         } catch (err) {
-            setFormError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to submit leave application."
-            );
+            toast.add({
+                title: "Submission failed",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to submit leave application.",
+            });
         } finally {
             setIsSubmitting(false);
         }
@@ -232,21 +236,28 @@ export default function LeaveApplicationsPage() {
     ) => {
         try {
             setReviewingId(id);
-            setSuccessMessage(null);
             await reviewLeaveApplication(id, {
                 status: nextStatus,
                 reviewerRemarks: reviewRemarks.trim() || undefined,
             });
             setReviewRemarks("");
-            setSuccessMessage(`Leave application ${nextStatus}.`);
+            toast.add({
+                title:
+                    nextStatus === "approved"
+                        ? "Leave application approved"
+                        : "Leave application rejected",
+                description: `The leave application has been ${nextStatus}.`,
+            });
             setIsLoadingList(true);
             setRefreshKey((k) => k + 1);
         } catch (err) {
-            setListError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to update leave application."
-            );
+            toast.add({
+                title: "Review failed",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to update leave application.",
+            });
         } finally {
             setReviewingId(null);
         }
@@ -291,19 +302,6 @@ export default function LeaveApplicationsPage() {
                           : "Review and respond to student leave applications."}
                 </p>
             </div>
-
-            {successMessage && (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    <span>{successMessage}</span>
-                    <button
-                        type="button"
-                        onClick={() => setSuccessMessage(null)}
-                        className="text-xs font-medium text-emerald-700 hover:underline"
-                    >
-                        Dismiss
-                    </button>
-                </div>
-            )}
 
             {role === "parent" && !hasParentProfile && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">

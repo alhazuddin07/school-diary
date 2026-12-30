@@ -16,6 +16,7 @@ import {
     XCircle,
 } from "lucide-react";
 
+import { toast } from "@/components/ui/toast";
 import {
     cancelActivity,
     cancelActivityRegistration,
@@ -60,7 +61,6 @@ export default function ActivitiesWorkspace({
     const [classes, setClasses] = useState<ActivityClassSummary[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [feedback, setFeedback] = useState<string | null>(null);
 
     const [search, setSearch] = useState("");
     const [activityType, setActivityType] =
@@ -148,7 +148,10 @@ export default function ActivitiesWorkspace({
     }, [canManage]);
 
     const handleSuccess = (message: string) => {
-        setFeedback(message);
+        toast.add({
+            title: "Activity updated",
+            description: message,
+        });
         setIsLoading(true);
         setRefreshTick((t) => t + 1);
     };
@@ -158,11 +161,13 @@ export default function ActivitiesWorkspace({
             await publishActivity(item.id);
             handleSuccess(`Published "${item.title}".`);
         } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to publish activity."
-            );
+            toast.add({
+                title: "Publish failed",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to publish activity.",
+            });
         }
     };
 
@@ -171,11 +176,13 @@ export default function ActivitiesWorkspace({
             await cancelActivity(item.id);
             handleSuccess(`Cancelled "${item.title}".`);
         } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to cancel activity."
-            );
+            toast.add({
+                title: "Cancel failed",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to cancel activity.",
+            });
         }
     };
 
@@ -184,9 +191,11 @@ export default function ActivitiesWorkspace({
             await registerForActivity(item.id);
             handleSuccess(`Registered for "${item.title}".`);
         } catch (err) {
-            setError(
-                err instanceof Error ? err.message : "Failed to register."
-            );
+            toast.add({
+                title: "Registration failed",
+                description:
+                    err instanceof Error ? err.message : "Failed to register.",
+            });
         }
     };
 
@@ -195,11 +204,13 @@ export default function ActivitiesWorkspace({
             await cancelActivityRegistration(item.id);
             handleSuccess(`Cancelled registration for "${item.title}".`);
         } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to cancel registration."
-            );
+            toast.add({
+                title: "Cancellation failed",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to cancel registration.",
+            });
         }
     };
 
@@ -232,19 +243,6 @@ export default function ActivitiesWorkspace({
                     </button>
                 )}
             </div>
-
-            {feedback && (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    <span>{feedback}</span>
-                    <button
-                        type="button"
-                        onClick={() => setFeedback(null)}
-                        className="text-xs font-semibold underline"
-                    >
-                        Dismiss
-                    </button>
-                </div>
-            )}
 
             {error && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

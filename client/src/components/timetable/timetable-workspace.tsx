@@ -10,6 +10,7 @@ import {
     Trash2,
 } from "lucide-react";
 
+import { toast } from "@/components/ui/toast";
 import {
     deleteTimetableEntry,
     fetchTimetableFormOptions,
@@ -46,7 +47,6 @@ export default function TimetableWorkspace({
     });
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [feedback, setFeedback] = useState<string | null>(null);
 
     const [classFilter, setClassFilter] = useState("");
     const [sectionFilter, setSectionFilter] = useState("");
@@ -111,7 +111,10 @@ export default function TimetableWorkspace({
     ]);
 
     const handleSuccess = (message: string) => {
-        setFeedback(message);
+        toast.add({
+            title: "Timetable updated",
+            description: message,
+        });
         setIsLoading(true);
         setRefreshTick((t) => t + 1);
     };
@@ -121,11 +124,13 @@ export default function TimetableWorkspace({
             await deleteTimetableEntry(entry.id);
             handleSuccess("Timetable period removed.");
         } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to delete timetable entry."
-            );
+            toast.add({
+                title: "Delete failed",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to delete timetable entry.",
+            });
         }
     };
 
@@ -174,19 +179,6 @@ export default function TimetableWorkspace({
                     </button>
                 )}
             </div>
-
-            {feedback && (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                    <span>{feedback}</span>
-                    <button
-                        type="button"
-                        onClick={() => setFeedback(null)}
-                        className="text-xs font-semibold underline"
-                    >
-                        Dismiss
-                    </button>
-                </div>
-            )}
 
             {error && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

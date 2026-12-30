@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/components/ui/toast";
 import { ROLE_LABELS, isUserRole } from "@/types/dashboard";
 
 const PUBLIC_LINKS = [
@@ -34,9 +35,17 @@ export default function PublicNavbar() {
     const handleLogout = async () => {
         const { error } = await authClient.signOut();
         if (error) {
-            console.error("Logout failed:", error);
+            toast.add({
+                title: "Sign out failed",
+                description:
+                    error.message || "Unable to sign out. Please try again.",
+            });
             return;
         }
+        toast.add({
+            title: "Signed out",
+            description: "You have been signed out successfully.",
+        });
         setIsMobileMenuOpen(false);
         router.push("/sign-in");
         router.refresh();

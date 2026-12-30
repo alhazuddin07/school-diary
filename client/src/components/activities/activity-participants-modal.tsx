@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Search, X, XCircle } from "lucide-react";
 
+import { toast } from "@/components/ui/toast";
 import {
     fetchActivityParticipants,
     markActivityParticipantAttendance,
@@ -51,7 +52,6 @@ export default function ActivityParticipantsModal({
     const [totalPages, setTotalPages] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [feedback, setFeedback] = useState<string | null>(null);
     const [markingId, setMarkingId] = useState<string | null>(null);
     const [refreshTick, setRefreshTick] = useState(0);
 
@@ -104,23 +104,25 @@ export default function ActivityParticipantsModal({
     ) => {
         try {
             setMarkingId(participant.id);
-            setError(null);
             await markActivityParticipantAttendance(
                 activity.id,
                 participant.id,
                 status
             );
-            setFeedback(
-                `Marked ${participant.studentName} as ${status}.`
-            );
+            toast.add({
+                title: "Attendance updated",
+                description: `Marked ${participant.studentName} as ${status}.`,
+            });
             setRefreshTick((t) => t + 1);
             onUpdated();
         } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to update attendance."
-            );
+            toast.add({
+                title: "Attendance update failed",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to update attendance.",
+            });
         } finally {
             setMarkingId(null);
         }
@@ -213,12 +215,6 @@ export default function ActivityParticipantsModal({
                         ))}
                     </select>
                 </div>
-
-                {feedback && (
-                    <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-700">
-                        {feedback}
-                    </div>
-                )}
 
                 {error && (
                     <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">

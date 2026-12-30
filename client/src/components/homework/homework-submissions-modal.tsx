@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Award, CheckCircle2, RotateCcw, X } from "lucide-react";
 
+import { toast } from "@/components/ui/toast";
 import {
     evaluateHomeworkSubmission,
     fetchHomeworkSubmissions,
@@ -32,7 +33,6 @@ export default function HomeworkSubmissionsModal({
     const [maxMarksInput, setMaxMarksInput] = useState("100");
     const [feedbackInput, setFeedbackInput] = useState("");
     const [formError, setFormError] = useState<string | null>(null);
-    const [formSuccess, setFormSuccess] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
 
     const openEvaluationForm = (sub: HomeworkSubmissionDetail) => {
@@ -41,12 +41,10 @@ export default function HomeworkSubmissionsModal({
         setMaxMarksInput(sub.maxMarks !== null ? String(sub.maxMarks) : "100");
         setFeedbackInput(sub.feedback ?? "");
         setFormError(null);
-        setFormSuccess(null);
     };
 
     const handleSaveEvaluation = async (submissionId: string) => {
         setFormError(null);
-        setFormSuccess(null);
 
         const marks = Number(marksInput);
         const maxMarks = Number(maxMarksInput);
@@ -75,13 +73,18 @@ export default function HomeworkSubmissionsModal({
                 prev.map((s) => (s.id === updated.id ? updated : s))
             );
             setActiveSubId(null);
-            setFormSuccess(`Saved evaluation for ${updated.studentName}.`);
+            toast.add({
+                title: "Evaluation saved",
+                description: `Saved evaluation for ${updated.studentName}.`,
+            });
         } catch (err) {
-            setFormError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to save evaluation."
-            );
+            toast.add({
+                title: "Evaluation failed",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to save evaluation.",
+            });
         } finally {
             setIsSaving(false);
         }
@@ -89,7 +92,6 @@ export default function HomeworkSubmissionsModal({
 
     const handleReturnSubmission = async (submissionId: string) => {
         setFormError(null);
-        setFormSuccess(null);
 
         if (!feedbackInput.trim()) {
             setFormError(
@@ -107,15 +109,18 @@ export default function HomeworkSubmissionsModal({
                 prev.map((s) => (s.id === updated.id ? updated : s))
             );
             setActiveSubId(null);
-            setFormSuccess(
-                `Returned ${updated.studentName}'s submission for revision.`
-            );
+            toast.add({
+                title: "Submission returned",
+                description: `Returned ${updated.studentName}'s submission for revision.`,
+            });
         } catch (err) {
-            setFormError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to return submission."
-            );
+            toast.add({
+                title: "Return failed",
+                description:
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to return submission.",
+            });
         } finally {
             setIsSaving(false);
         }
@@ -183,12 +188,6 @@ export default function HomeworkSubmissionsModal({
                 {error && (
                     <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
                         {error}
-                    </div>
-                )}
-
-                {formSuccess && (
-                    <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-                        {formSuccess}
                     </div>
                 )}
 
